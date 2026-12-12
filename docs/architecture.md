@@ -1,0 +1,85 @@
+# Architecture and design decisions
+
+## 1. Architectural drivers
+
+The business invariant is that a confirmed order must have a reserved quantity, and duplicate requests must never decrement stock twice. An unavailable inventory service must not produce a false confirmation. Independent deployment allows different release and ownership boundaries, at the cost of network failures, coordination and operations.
+
+| Style | Advantages | Limitations | Appropriate use |
+|---|---|---|---|
+| Modular monolith | Local ACID, fewer moving parts, simpler debugging | Coupled deployment and scaling | Small team, evolving domain, strong cross-module consistency |
+| SOA | Interoperability across heterogeneous enterprise systems | Contract and integration governance | Existing ERP, commerce, logistics and financial systems |
+| Microservices | Independent deployment, ownership and scaling | Partial failure, distributed data, operational cost | Stable domains and teams capable of supporting independent runtimes |
+
+These are not mutually exclusive: SOA describes broader service orientation and microservices emphasise autonomous deployment. Baobab uses hybrid architecture; this lab is intentionally much smaller.
+
+## 2. ADR-001: domain and persistence boundaries
+
+**Decision:** Orders and Inventory are separate bounded-context candidates, deployed as two services with separate SQLite databases. Orders cannot authoritatively determine inventory. Inventory cannot confirm orders. Both have explicit contracts. A single database and modular monolith would be simpler for this application; distribution is chosen for educational reasons, not because its scale demands it. SQLite provides local ACID and a modest dependency footprint, not shared multi-replica storage.
+
+## 3. ADR-002: synchronous REST and explicit reconciliation
+
+**Decision:** POST with a caller-selected stable order ID and an idempotent reservation endpoint. A local Orders transaction records PENDING. Inventory's transaction records the reservation decision and changes stock atomically. Orders confirms only after a valid remote response. A timeout means the outcome is unknown, not necessarily failed.
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant O as Orders
+    participant OD as Orders DB
+    participant I as Inventory
+    participant ID as Inventory DB
+    C->>O: POST order / stable ID
+    O->>OD: Commit PENDING
+    O->>I: Reserve using same ID
+    I->>ID: Atomic stock + reservation commit
+    alt response arrives
+        I-->>O: RESERVED
+        O->>OD: CONFIRMED
+        O-->>C: HTTP 200
+    else response unavailable or lost
+        O-->>C: HTTP 202 PENDING
+        C->>O: Replay same ID and payload
+        O->>I: Same reservation ID
+        I-->>O: Existing outcome (no duplicate decrement)
+        O->>OD: CONFIRMED
+        O-->>C: HTTP 200
+    end
+```
+
+The stock decision is terminal: REJECTED means the original reservation was rejected, not a promise to retry if stock changes. A new business attempt needs a new order ID. No cancellation, expiration or compensation is implemented. Pending orders require explicit replay; they can remain pending indefinitely if nobody reconciles them.
+
+REST was chosen because the caller needs a current reservation outcome and the interview needs a small, inspectable application. gRPC adds typed RPC and binary encoding but does not remove temporal coupling. A durable asynchronous architecture could use a transactional outbox, broker, inbox, orchestration/choreography and compensation. Those are lesson extensions, not implemented here. A production design would need a durable reconciler and lifecycle governance.
+
+## 4. ADR-003: bounded resilience
+
+Per-attempt socket timeout defaults to 350 ms, with one retry and 50 ms backoff. Two exhausted dependency calls open a process-local circuit for three seconds; subsequent calls return pending without contacting Inventory. A single lock serialises dependency calls and half-open probes; lock acquisition itself is bounded. A successful probe resets the breaker. Permanent downstream HTTP 4xx is not retried; ambiguous outcomes remain pending. This is intentionally not a hard end-to-end deadline: DNS and incremental response reads can exceed socket timeout; the simple server has no production request concurrency or resource quotas.
+
+```mermaid
+flowchart TD
+    A[Persist pending order] --> B{Circuit open?}
+    B -->|Yes| P[202 PENDING]
+    B -->|No| C[Reserve stock]
+    C --> D{Valid definitive response?}
+    D -->|Yes| E[Confirm or reject]
+    D -->|No| F{Retry budget remains?}
+    F -->|Yes| C
+    F -->|No| P
+    P --> G[Replay after recovery]
+    G --> B
+```
+
+CAP concerns consistency versus availability under network partition; this experiment illustrates a related business-level decision to withhold confirmation under uncertainty, not a formal CAP proof. PACELC additionally considers consistency/latency in normal operation. Separate ACID transactions cannot guarantee global atomicity. In contrast to 2PC, a saga coordinates local decisions and domain-specific compensation; this lab demonstrates replay rather than a full saga.
+
+## 5. ADR-004: observability and security scope
+
+Requests generate a trace ID and span ID and pass a W3C-shaped `traceparent` header downstream. JSON logs include trace and parent span IDs, status and elapsed time; retry/circuit decisions are logged. This permits causal correlation across processes but does not export OTLP or implement a complete tracing SDK/backend. Health checks measure process responsiveness, not global readiness. No credentials or real identities are used. Loopback host bindings and non-root containers reduce exposure; there is no authentication, TLS or tenancy. Never expose the lab publicly or use it for real transactions.
+
+## 6. References and further study
+
+- Evans, E. (2003). *Domain-Driven Design*. Addison-Wesley.
+- Conway, M. (1968). How Do Committees Invent? *Datamation*.
+- Newman, S. (2021). *Building Microservices*, 2nd ed. O'Reilly.
+- Gilbert, S. and Lynch, N. (2002). Brewer's conjecture and the feasibility of consistent, available, partition-tolerant web services. *SIGACT News*, 33(2), 51–59.
+- Abadi, D. (2012). Consistency Tradeoffs in Modern Distributed Database System Design. *Computer*, 45(2), 37–42.
+- Garcia-Molina, H. and Salem, K. (1987). Sagas. *SIGMOD*, 249–259.
+- Richardson, C. (2018). *Microservices Patterns*. Manning.
+- Nygard, M. (2018). *Release It!*, 2nd ed. Pragmatic Bookshelf.

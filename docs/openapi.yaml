@@ -1,0 +1,106 @@
+openapi: 3.1.0
+info:
+  title: TradeLab educational service contracts
+  version: 1.0.0
+  description: Independent Orders and Inventory service APIs. No production authentication; local lab only.
+paths:
+  /health:
+    servers: [{url: 'http://localhost:8000'}, {url: 'http://localhost:8001'}]
+    get:
+      operationId: health
+      responses:
+        '200': {description: Process responds, content: {application/json: {schema: {type: object, properties: {status: {const: up}}, required: [status]}}}}
+  /orders/{id}:
+    servers: [{url: 'http://localhost:8000'}]
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      operationId: getOrder
+      responses:
+        '200': {$ref: '#/components/responses/Order'}
+        '400': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/Error'}
+    post:
+      operationId: submitOrReconcileOrder
+      description: Same ID and payload replay the original decision or reconcile a pending order. Different payload conflicts. 200 includes terminal rejection as a business outcome.
+      requestBody: {$ref: '#/components/requestBodies/Request'}
+      responses:
+        '200': {$ref: '#/components/responses/Order'}
+        '202': {$ref: '#/components/responses/Order'}
+        '400': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/Error'}
+  /reservations/{id}:
+    servers: [{url: 'http://localhost:8001'}]
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      operationId: reserveStock
+      description: Internal service operation exposed on loopback for the lab. Reservation ID is stable across retries. Unknown SKU or insufficient stock produces REJECTED.
+      requestBody: {$ref: '#/components/requestBodies/Request'}
+      responses:
+        '200':
+          description: Durable reservation decision
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reservation_id, outcome]
+                properties:
+                  reservation_id: {type: string}
+                  outcome: {enum: [RESERVED, REJECTED]}
+        '400': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/Error'}
+  /stock/{sku}:
+    servers: [{url: 'http://localhost:8001'}]
+    get:
+      operationId: getStock
+      parameters: [{name: sku, in: path, required: true, schema: {type: string}}]
+      responses:
+        '200':
+          description: Current local stock
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sku, available]
+                properties:
+                  sku: {type: string}
+                  available: {type: integer, minimum: 0}
+        '404': {$ref: '#/components/responses/Error'}
+        '500': {$ref: '#/components/responses/Error'}
+components:
+  parameters:
+    Id: {name: id, in: path, required: true, schema: {type: string, pattern: '^[A-Za-z0-9_-]{1,80}$'}}
+  requestBodies:
+    Request:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [sku, quantity]
+            properties:
+              sku: {type: string, pattern: '^[A-Za-z0-9_-]{1,80}$'}
+              quantity: {type: integer, minimum: 1, maximum: 100}
+  responses:
+    Order:
+      description: Durable order state (202 means pending; 200 means terminal on POST, any existing state on GET)
+      headers:
+        X-Trace-Id: {schema: {type: string}, description: Correlation identifier}
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [id, sku, quantity, status]
+            properties:
+              id: {type: string}
+              sku: {type: string}
+              quantity: {type: integer}
+              status: {enum: [PENDING, CONFIRMED, REJECTED]}
+    Error:
+      description: Request or service error
+      content:
+        application/json:
+          schema: {type: object, required: [error], properties: {error: {type: string}}}
