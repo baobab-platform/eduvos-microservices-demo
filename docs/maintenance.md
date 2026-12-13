@@ -39,3 +39,20 @@ The dashboard and both service ports remain bound to loopback by Compose. The da
 6. Make a small PR, verify CI and record limitations. Never publish production claims from demo tests.
 
 Database schemas are initial creation only; introduce versioned migrations before evolving existing data. Never edit SQLite files to force a green experiment. Test backup and recovery before introducing real workloads. A future implementation could add authentication, TLS, a production HTTP server, PostgreSQL, persistent reconciliation, event outbox/inbox, telemetry SDK and broker. Introduce each only for a justified learning objective.
+
+## Windows troubleshooting
+
+```powershell
+docker compose ps
+docker compose logs --tail 60 orders inventory
+Test-NetConnection 127.0.0.1 -Port 8000
+Test-NetConnection 127.0.0.1 -Port 8001
+curl.exe --noproxy "*" http://127.0.0.1:8000/health
+Invoke-RestMethod http://127.0.0.1:8001/stock/COFFEE
+```
+
+Use the IPv4 address when localhost resolves to IPv6. Check Docker Desktop is running and the intended Compose project owns the published ports. Check port conflicts with `Get-NetTCPConnection -LocalPort 8000,8001`. Set `ORDERS_HOST_PORT` and `INVENTORY_HOST_PORT` to free ports before running Compose and the PowerShell script when using a second project. The native bind defaults to IPv4 loopback. Compose allows container network traffic internally and publishes only to loopback on the host. If a proxy intercepts a request, use its loopback bypass setting and verify with the direct curl command above.
+
+A pending order can be retrieved even when Inventory is down. Restore Inventory, allow any breaker cooldown to finish, then submit the original ID and unchanged payload. If SQLite reports an access error, inspect the bound storage path and its ownership. The two services have separate volumes. For migration practice, back up each volume and add an explicit per-service schema migration before changing existing columns. To reproduce a defect, capture the startup settings, exact request, trace ID, and relevant log events. Run a disposable Compose project if the experiment mutates stock.
+
+Inventory delay accepts 0–10 seconds. A delay greater than the Orders socket timeout affects the reservation response after commit. Configuration is read at process start and needs service recreation in Compose. Add an experiment by documenting its hypothesis and expected invariants, then asserting each observation against a fresh database or the measured starting stock. When adding API endpoints, update OpenAPI, the local request console if applicable, and a real HTTP test. Container image changes should be followed by a rebuild and the Evidence run. The build uses the official Python 3.13 slim image and runs as UID 10001. The moving Python slim tag receives refreshes, so capture its resolved digest for repeatable evidence.

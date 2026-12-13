@@ -58,7 +58,7 @@ Orders owns the order lifecycle. Inventory owns stock and reservation outcomes. 
 python -m unittest discover -s tests -v
 ```
 
-The suite launches real service processes and disposable databases; no mocked dependency. For a native demo, open two terminals in the repository root:
+The integration suite launches real service processes and disposable databases. A separate contract test injects a malformed dependency response. For a native demo, open two terminals in the repository root:
 
 ```sh
 python services/inventory.py
@@ -75,3 +75,22 @@ docker compose down -v         # destructive: reset this project's demo volumes
 ```
 
 **Scope:** Teaching software, not a production commerce system. The lab deliberately uses synchronous REST, explicit client-driven reconciliation, process-local resilience state and correlated trace logs, not a broker, autonomous saga coordinator, full OpenTelemetry backend or distributed ACID transaction. It does not claim production security, scalability or deployment qualification.
+
+## TradeLab v1.1 teaching tools
+
+Prerequisites are Docker Desktop with Docker Compose and PowerShell. Python 3.13 or newer runs the native qualification suite. The application uses the Python standard library, local SQLite, and self-contained HTML and JavaScript.
+
+- [Teaching dashboard](http://127.0.0.1:8000/) shows service health, stock, recent orders, breaker state, observations, and an interactive experiment runbook.
+- [Interactive API reference](http://127.0.0.1:8000/api/docs) shows endpoint contracts and lets you inspect response status, headers, body and timing.
+- [Implementation audit](docs/qualification.md) maps the directive to changes, checks and limitations.
+
+```powershell
+docker compose up -d --build --wait
+./scripts/demo.ps1 -Mode Preflight
+./scripts/demo.ps1 -Mode Quick
+./scripts/demo.ps1 -Mode Evidence -EvidencePath ./tradelab-evidence.json
+```
+
+Quick uses five units and rehearses success, duplication, outage and replay. Full adds the ambiguous timeout experiment and uses seven units. Evidence runs Full and saves the observed results. The automation recreates services with lab defaults, retains the volumes and restores Inventory after controlled faults. Use a separate Compose project and unused host ports to protect an existing demonstration stack.
+
+Start with [Windows troubleshooting](docs/maintenance.md#windows-troubleshooting) if a published port is unreachable. For offline teaching, build the images before disconnecting and use `docker compose up -d --no-build --wait`.

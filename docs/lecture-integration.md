@@ -52,3 +52,18 @@ Baobab remains the comprehensive enterprise case study. TradeLab is the controll
 - Explain that the fixed table is the reported experiment record; dashboard metrics are live state.
 - Keep measured results distinct from anticipated outcomes and from the native test suite.
 - The workspace contains no PowerPoint source file. These notes are slide-ready content, not edits to an existing deck.
+
+## Four-minute teaching sequence
+
+| Time | Demonstrate | Explain |
+| --- | --- | --- |
+| 00:00–00:30 | Show the dashboard topology and both live health indicators | Each service deploys independently and owns one volume |
+| 00:30–01:00 | Use a fresh order ID and compare the stock before and after | Synchronous REST crosses a transaction boundary |
+| 01:00–01:30 | Replay the exact order and inspect the unchanged stock | Repeated requests can produce one business effect |
+| 01:30–02:30 | Stop Inventory, submit a fresh order, restore Inventory and replay | Orders retains a durable PENDING state and the caller initiates recovery |
+| 02:30–03:30 | Show a rehearsed Full run or its captured evidence | Inventory can commit before Orders times out |
+| 03:30–04:00 | Follow one trace and assess the trade-offs | A modular monolith avoids the remote uncertainty for a comparable small domain |
+
+Build and prime the containers before presenting. Use the measured [qualification evidence](qualification.md) when Teams or Docker startup consumes the live segment. For a slide, copy the dashboard topology or use the Mermaid sequence in the architecture guide. The headline result is that inventory changed exactly once even when the caller initially saw PENDING. Discuss the cost of explicit replay, bounded retries, process-local breaker state and incomplete trace retention. TradeLab is a standalone companion to the Baobab case study.
+
+References for slide notes include [W3C Trace Context](https://www.w3.org/TR/trace-context/) and [AWS Builders’ Library on safe retries](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/).

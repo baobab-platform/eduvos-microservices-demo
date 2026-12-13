@@ -85,3 +85,42 @@ The teaching dashboard is static HTML served by Orders on the existing loopback-
 - Garcia-Molina, H. and Salem, K. (1987). Sagas. *SIGMOD*, 249–259.
 - Richardson, C. (2018). *Microservices Patterns*. Manning.
 - Nygard, M. (2018). *Release It!*, 2nd ed. Pragmatic Bookshelf.
+
+## ADR-005 · Same-origin teaching tools
+
+**Status:** Accepted. Orders serves the static dashboard and API console alongside its existing API. The stock and health links use two fixed read-only paths to Inventory, and the dashboard combines local order reads with Inventory-owned observations. An independent gateway would add a process and another possible point of failure to the four-minute demonstration. A vendored interactive OpenAPI renderer would add a bundle and versioning burden. The small request console performs fixed requests and displays the real response. The OpenAPI file remains the complete machine-readable contract. Adding an endpoint requires a coordinated contract and console review.
+
+## ADR-006 · Bounded observations
+
+**Status:** Accepted. Timestamped JSON events go to stdout and the last 60 eligible events per service are also available in memory. Correlate real operations on the trace and parent span IDs. Each reservation retry carries the same Orders parent span and obtains its own Inventory server span. Version 00 context with valid nonzero IDs is propagated with its flags. A new trace starts with flags 00. The lab does not process tracestate or export OTLP.
+
+Counters are local to each process and reset on restart. HTTP success counts include 202 and business rejections returned with 200. HTTP failures count responses at or above 400. Liveness, raw observation and dashboard snapshot routes are excluded from the history and HTTP counters. Stock reads made during a snapshot count as Inventory HTTP requests. The retry counter counts scheduled retries and dependency failures count failed retryable attempts. A breaker failure counts a logical call whose retries were exhausted. HALF_OPEN indicates a probe is permissible or underway after cooldown. All updates to circuit state occur within the probe lock, and dashboard readers get a single published state snapshot.
+
+An OpenTelemetry SDK and collector would help teach client and server spans, sampling and durable search. This lab uses a bounded process-local history to keep offline startup and the core exercise small. Correlation is partial after restarts, timeouts or event eviction. SQLite is used independently by each service. The dashboard's local order list and totals share one read transaction, while remote stock and health are separate observations.
+
+```mermaid
+sequenceDiagram
+    participant O as Orders
+    participant OD as Orders SQLite
+    participant I as Inventory
+    participant ID as Inventory SQLite
+    O->>OD: Record PENDING
+    O->>I: Reserve by operation ID
+    I->>ID: Commit stock and decision together
+    Note over I,O: Response delayed beyond socket timeout
+    O-->>O: Retry budget exhausted, keep PENDING
+    O->>I: Replay original operation
+    I->>ID: Read existing reservation decision
+    I-->>O: Return durable outcome
+    O->>OD: PENDING → CONFIRMED
+```
+
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING: Validate and persist
+    PENDING --> PENDING: Dependency outcome uncertain
+    PENDING --> CONFIRMED: Authoritative RESERVED
+    PENDING --> REJECTED: Authoritative REJECTED
+```
+
+See the [version 00 header format](https://www.w3.org/TR/trace-context/#traceparent-header) and [AWS guidance on retries and timeouts](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/).
