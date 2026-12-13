@@ -22,11 +22,13 @@ body{font:1.05rem/1.6 system-ui,sans-serif;margin:2rem auto;padding:0 1rem;max-w
 <option value="observations">GET /observations · Orders</option>
 </select></label>
 <p id="contract"></p>
-<label>Order ID <input id="order" pattern="[A-Za-z0-9_\-]{1,80}" maxlength="80" value="docs-demo"></label>
+<label>Order ID <input id="order" pattern="[A-Za-z0-9_\-]{1,80}" maxlength="80" value=""></label>
 <label>SKU <input id="sku" pattern="[A-Za-z0-9_\-]{1,80}" maxlength="80" value="COFFEE"></label>
 <label>Quantity <input id="quantity" type="number" min="1" max="100" step="1" value="1"></label>
 <button>Send request</button>
 </form>
+<h2>Request sent</h2>
+<pre id="request-preview" tabindex="0"></pre>
 <h2>Response</h2>
 <p id="status" role="status">No request sent.</p>
 <pre id="output" tabindex="0"></pre>
@@ -56,6 +58,7 @@ function update() {
   }
 }
 $('operation').addEventListener('change', update);
+$('order').value = 'api-' + crypto.randomUUID();
 update();
 $('request').addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -70,6 +73,9 @@ $('request').addEventListener('submit', async (event) => {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({sku: $('sku').value, quantity: Number($('quantity').value)})
     } : {cache: 'no-store'};
+    $('request-preview').textContent = [options.method || 'GET', path,
+      ...(options.body ? ['Content-Type: application/json', JSON.stringify(JSON.parse(options.body), null, 2)] : [])
+    ].join(String.fromCharCode(10));
     const response = await fetch(path, options);
     const body = await response.text();
     $('status').textContent = `HTTP ${response.status} · ${Math.round(performance.now() - started)} ms`;

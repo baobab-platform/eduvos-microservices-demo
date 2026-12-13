@@ -43,7 +43,12 @@ def reserve(key, sku, qty, req):
         if time.monotonic() < opened_until:
             event(service="orders", event="circuit_open", trace_id=req.trace_id)
             return None
-        for attempt in range(RETRIES + 1):
+        probe = bool(opened_until)
+        attempts = 1 if probe else RETRIES + 1
+        if probe:
+            event(service="orders", event="circuit_probe", operation_id=key, trace_id=req.trace_id)
+        failure_category = None
+        for attempt in range(attempts):
             try:
                 request = urllib.request.Request(
                     f"{INVENTORY}/reservations/{key}",
@@ -63,6 +68,8 @@ def reserve(key, sku, qty, req):
                     raise ValueError("Invalid response contract")
                 failures, opened_until = 0, 0.0
                 resilience = {"failures": 0, "opened_until": 0.0, "last_failure": last_failure}
+                if probe:
+                    event(service="orders", event="circuit_closed", operation_id=key, trace_id=req.trace_id)
                 event(service="orders", event="reservation_outcome", operation_id=key,
                       trace_id=req.trace_id, attempt=attempt + 1, outcome=value["outcome"])
                 return value["outcome"]
@@ -74,9 +81,13 @@ def reserve(key, sku, qty, req):
                         service="orders",
                         event="dependency_contract_refusal",
                         status=exc.code,
+                        operation_id=key,
                         trace_id=req.trace_id,
                     )
-                    return None
+                    if not probe:
+                        return None
+                    failure_category = category
+                    break
             except (OSError, ValueError, http.client.HTTPException) as exc:
                 reason = getattr(exc, "reason", exc)
                 if isinstance(reason, TimeoutError):
@@ -85,8 +96,8 @@ def reserve(key, sku, qty, req):
                     category = "connection_failure"
                 else:
                     category = "invalid_response"
-            backoff = 0.05 * 2**attempt if attempt < RETRIES else 0
-            last_failure = category
+            backoff = 0.05 * 2**attempt if attempt + 1 < attempts else 0
+            failure_category = category
             event(
                 service="orders",
                 event="dependency_failure",
@@ -99,8 +110,11 @@ def reserve(key, sku, qty, req):
             if backoff:
                 time.sleep(backoff)
         failures += 1
+        last_failure = failure_category
         if failures >= FAILURE_THRESHOLD or opened_until:
             opened_until = time.monotonic() + COOLDOWN
+            event(service="orders", event="circuit_reopened" if probe else "circuit_opened",
+                  operation_id=key, trace_id=req.trace_id, category=last_failure)
         resilience = {"failures": failures, "opened_until": opened_until, "last_failure": last_failure}
         return None
     finally:
@@ -185,6 +199,8 @@ def app(req):
         return 200, Path(__file__).with_name("dashboard.html").read_bytes()
     if req.command == "GET" and req.path == "/api/resilience":
         return 200, breaker_status()
+    if req.command == "GET" and req.path == "/architecture":
+        return 200, Path(__file__).with_name("architecture.html").read_bytes()
     if req.command == "GET" and req.path == "/api/docs":
         return 200, Path(__file__).with_name("api.html").read_bytes()
     if req.command == "GET" and req.path in ("/api/inventory/health", "/api/inventory/stock/COFFEE"):

@@ -53,7 +53,7 @@ class Integration(unittest.TestCase):
             "PORT": str(self.ports[name]),
             "DB_PATH": str(Path(self.tmp.name) / (name + ".sqlite")),
             "INVENTORY_URL": self.urls["inventory"],
-            "DEPENDENCY_TIMEOUT_SECONDS": "0.5",
+            "DEPENDENCY_TIMEOUT_SECONDS": "1.5",
             "DEPENDENCY_RETRIES": "1",
             "BREAKER_COOLDOWN_SECONDS": "0.5",
             "RESPONSE_DELAY_SECONDS": "0",
@@ -133,6 +133,11 @@ class Integration(unittest.TestCase):
         self.assertEqual(self.order("c")[0], 202)
         self.assertEqual(breaker()["breaker"], "OPEN")
         self.assertEqual(breaker()["failure_count"], 3)
+        events = call(self.urls["orders"], "/observations")[1]["events"]
+        names = [event["event"] for event in events if event.get("operation_id") == "c"]
+        self.assertEqual(names.count("dependency_failure"), 1)
+        self.assertIn("circuit_probe", names)
+        self.assertIn("circuit_reopened", names)
 
     def test_concurrent_duplicate_orders_and_competing_reservations(self):
         with ThreadPoolExecutor(max_workers=8) as pool:
@@ -153,6 +158,15 @@ class Integration(unittest.TestCase):
             self.assertEqual(reserve(str(index))[1], body)
         self.assertEqual(self.stock(), 8)
 
+    def test_offline_architecture_guide(self):
+        with urllib.request.urlopen(self.urls["orders"] + "/architecture") as response:
+            page = response.read().decode()
+            self.assertEqual(response.status, 200)
+            self.assertEqual(page.count("<figure>"), 14)
+            self.assertIn("Decision matrix", page)
+            self.assertIn("PACELC", page)
+            self.assertNotIn("<script", page)
+
     def test_trace_and_api_console(self):
         with urllib.request.urlopen(self.urls["orders"] + "/api/docs") as response:
             self.assertIn(b"TradeLab API reference", response.read())
@@ -169,7 +183,7 @@ class Integration(unittest.TestCase):
 
     def test_ambiguous_post_commit_timeout(self):
         self.stop("inventory")
-        self.start("inventory", RESPONSE_DELAY_SECONDS="1.6")
+        self.start("inventory", RESPONSE_DELAY_SECONDS="4")
         self.assertEqual(self.order("lost")[0], 202)
         self.assertEqual(self.stock(), 98)
         self.stop("orders")

@@ -32,7 +32,7 @@ Baobab remains the comprehensive enterprise case study. TradeLab is the controll
 **Show:** The dashboard's configured timeout, retry budget and circuit-breaker state. Use the PowerShell script for the normal, duplicate, outage and manual-replay sequence:
 
 ```powershell
-./scripts/demo.ps1
+./scripts/demo.ps1 -Prepared -Mode Quick
 ```
 
 **Discuss:** A timeout does not prove that the remote transaction rolled back. The separate post-commit latency experiment demonstrates that ambiguity. The script does not perform that experiment or claim a circuit-breaker transition was part of the recorded 100-to-95 run. Demonstrate those separately using the runbook and report their results only after observing them in the Docker environment.
@@ -67,3 +67,7 @@ Baobab remains the comprehensive enterprise case study. TradeLab is the controll
 Build and prime the containers before presenting. Use the measured [qualification evidence](qualification.md) when Teams or Docker startup consumes the live segment. For a slide, copy the dashboard topology or use the Mermaid sequence in the architecture guide. The headline result is that inventory changed exactly once even when the caller initially saw PENDING. Discuss the cost of explicit replay, bounded retries, process-local breaker state and incomplete trace retention. TradeLab is a standalone companion to the Baobab case study.
 
 References for slide notes include [W3C Trace Context](https://www.w3.org/TR/trace-context/) and [AWS Builders’ Library on safe retries](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/).
+
+## Prepared execution
+
+Pre-build and run preflight before the lecture. The [Windows runbook](demo.md) separates preparation from the timed session. Open the architecture guide first and ask which quality attribute would justify splitting this small domain. Show the decision matrix before switching to live transaction evidence. Use the captured two-unit timeout and replay as the offline fallback. An HTTP 202 and a durable stock deduction can coexist.

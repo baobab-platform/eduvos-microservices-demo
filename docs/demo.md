@@ -1,80 +1,41 @@
-# Interview runbook — approximately four minutes, after preflight
+# Four-minute interview runbook
 
-The lecture remains centred on Baobab; TradeLab is a small supporting experiment. Pre-build and start containers before screen sharing. Run automated tests and this sequence at least once; timing is a target, not a measured guarantee. Use new order IDs; the PowerShell script generates unique IDs and preserves durable volumes. Commands below assume a POSIX shell (macOS/Linux/Git Bash); on PowerShell use `curl.exe` and adapt environment assignment.
+## Preflight before sharing the screen
 
-## 0. Preflight (not during the lecture)
+Use an isolated Compose project for rehearsal or use an existing lab stack with default settings and at least seven units. Keep other users from changing stock during measurements. Start and check both services in Windows PowerShell.
 
-```sh
+```powershell
 docker compose up -d --build --wait
+./scripts/demo.ps1 -Mode Preflight
 python -m unittest discover -s tests -v
-docker compose ps
 ```
 
-Open [http://localhost:8000](http://localhost:8000) to show live health, stock, order lifecycle and breaker state. Run the repeatable Windows experiment with `./scripts/demo.ps1`; it does not erase volumes and restores Inventory even if a check fails. The latency/timeout experiment below remains a separate manual activity because it recreates services with changed environment settings.
+Open the [live dashboard](http://127.0.0.1:8000/), [architecture guide](http://127.0.0.1:8000/architecture), and [API explorer](http://127.0.0.1:8000/api/docs). The runner generates unique operation IDs and asserts changes relative to starting stock. The prepared path assumes the running project uses the lab defaults, with the Orders timeout at 350 ms and Inventory delay at zero.
 
-## 1. Normal communication (45 seconds)
+## Timed procedure
 
-```sh
-curl -i -X POST http://localhost:8000/orders/normal \
-  -H 'Content-Type: application/json' -d '{"sku":"COFFEE","quantity":2}'
-curl http://localhost:8001/stock/COFFEE
+| Time | Activity | Observation |
+| --- | --- | --- |
+| 00:00–00:30 | Show the topology and two service-owned stores | Compare the implemented design with the modular monolith. |
+| 00:30–01:30 | Submit a fresh two-unit order, then replay it with the same ID and payload | Stock moves from baseline S to S−2 and remains there on replay. |
+| 01:30–02:30 | Stop Inventory, submit a fresh three-unit order, then restore and replay | Orders stays up. HTTP 202 becomes CONFIRMED after replay and stock becomes S−5. |
+| 02:30–03:30 | Show controlled latency and replay, or use recorded evidence if recreation is slow | Stock becomes S−7 even while the request remains pending. Replay confirms with stock unchanged. |
+| 03:30–04:00 | Follow the trace and discuss the architectural cost | Local commits preserve invariants. The client initiates distributed recovery. |
+
+Run the entire experiment off a prepared stack and capture actual observations for rehearsal or offline delivery.
+
+```powershell
+./scripts/demo.ps1 -Prepared -Mode Evidence -EvidencePath ./tradelab-evidence.json
 ```
 
-Expect 200, CONFIRMED, stock 98. Show the two independent containers and discuss why a local database transaction cannot include a remote API call. Open `docs/openapi.yaml` to show the contract.
+Use `-Prepared -Mode Quick` for the success, replay, outage and recovery subset. Use `-Prepared -Mode Full` to include the latency experiment without exporting JSON. Each mode creates fresh IDs and retains volumes.
 
-## 2. Service outage (45 seconds)
+## Controlled latency on Windows
 
-```sh
-docker compose stop inventory
-curl -i -X POST http://localhost:8000/orders/outage \
-  -H 'Content-Type: application/json' -d '{"sku":"COFFEE","quantity":3}'
-curl http://localhost:8000/health
-```
+The Full and Evidence modes set `$env:RESPONSE_DELAY_SECONDS = '1.5'` and run `docker compose up -d --force-recreate --wait inventory`. The runner submits a fresh two-unit order and verifies HTTP 202, PENDING, and stock S−7. Inventory really commits before delaying its response. The runner sets the delay to zero, recreates Inventory again and replays with the original identifier and payload. Confirmation occurs without another stock deduction. The runner restores Inventory in its cleanup path and restores the shell environment.
 
-Expect 202 PENDING and healthy Orders. Ask: should a system promise a reservation when its authoritative service is unavailable?
+With a fresh stock of 100, the baseline, first order, replay, recovered order, delayed order and final replay read **100 → 98 → 98 → 95 → 93 → 93**. These numbers are an example for a fresh store. The runner measures the actual starting balance. Inspect related operations with the dashboard trace filter or `docker compose logs --tail=40 orders inventory`.
 
-## 3. Recovery and replay (45 seconds)
+## Fallback and cleanup
 
-```sh
-docker compose up -d --wait inventory
-curl -i -X POST http://localhost:8000/orders/outage \
-  -H 'Content-Type: application/json' -d '{"sku":"COFFEE","quantity":3}'
-curl http://localhost:8001/stock/COFFEE
-```
-
-Expect confirmed, stock 95. Repeat the same POST: stock remains 95. If multiple exhausted calls opened the breaker, wait at least three seconds before replay.
-
-## 4. Meaningful live configuration change (90 seconds)
-
-```sh
-RESPONSE_DELAY_SECONDS=1 docker compose up -d --wait inventory
-curl -i -X POST http://localhost:8000/orders/ambiguous \
-  -H 'Content-Type: application/json' -d '{"sku":"COFFEE","quantity":2}'
-curl http://localhost:8001/stock/COFFEE
-```
-
-Expect 202, yet stock 94: reservation committed before the response timeout. Change the actual Orders dependency timeout to allow the slow response:
-
-```sh
-DEPENDENCY_TIMEOUT_SECONDS=2 docker compose up -d --wait orders
-curl -i -X POST http://localhost:8000/orders/ambiguous \
-  -H 'Content-Type: application/json' -d '{"sku":"COFFEE","quantity":2}'
-curl http://localhost:8001/stock/COFFEE
-```
-
-Expect CONFIRMED, stock still 94. The configuration recreates Orders without erasing its durable volume. Increasing a timeout is not always the correct policy; it can consume resources and propagate latency. Show correlated JSON logs:
-
-```sh
-docker compose logs --tail=15 orders inventory
-```
-
-## 5. Restore and finish
-
-```sh
-docker compose up -d --wait orders inventory  # restore default environment (unless .env or shell overrides exist)
-docker compose down
-```
-
-## Fallback
-
-Run native services using the README commands without Docker or network. The integration tests also need only Python and loopback networking. For a presentation-only fallback, retain your own successful test output and screenshots after rehearsal; do not describe the predicted results as measured evidence. Do not share confidential data or unrelated Baobab source. The submitted application is independent educational code.
+Use the [recorded Windows observations](qualification.md#recorded-qualification--13-december-2026) if Teams timing or local Docker responsiveness interrupts the demonstration. The older observed cold run took 235.9 seconds, leaving little narration time. Present the fault and recovery from a prepared stack and reserve the evidence for the latency section when needed. Stop a lab with `docker compose down` to preserve its volumes.

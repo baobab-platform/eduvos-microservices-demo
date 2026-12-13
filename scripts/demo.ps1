@@ -1,7 +1,8 @@
 param(
     [ValidateSet('Quick', 'Full', 'Preflight', 'Evidence')]
     [string]$Mode = 'Quick',
-    [string]$EvidencePath
+    [string]$EvidencePath,
+    [switch]$Prepared
 )
 if ($Mode -eq 'Evidence' -and -not $EvidencePath) {
     throw 'Specify -EvidencePath when using Evidence mode.'
@@ -66,8 +67,10 @@ try {
     $inventoryPort = if ($env:INVENTORY_HOST_PORT) { $env:INVENTORY_HOST_PORT } else { '8001' }
     $ordersBase = "http://127.0.0.1:$ordersPort"
     $inventoryBase = "http://127.0.0.1:$inventoryPort"
-    Invoke-Compose @('version')
-    Invoke-Compose @('config', '--quiet')
+    if ($Mode -eq 'Preflight' -or -not $Prepared) {
+        Invoke-Compose @('version')
+        Invoke-Compose @('config', '--quiet')
+    }
     if ($Mode -eq 'Preflight') {
         Assert-Equal (Invoke-LabRequest 'GET' "$ordersBase/health").Status 200 'Orders HTTP connectivity'
         Assert-Equal (Invoke-LabRequest 'GET' "$inventoryBase/health").Status 200 'Inventory HTTP connectivity'
@@ -79,8 +82,11 @@ try {
     $env:DEPENDENCY_TIMEOUT_SECONDS = '0.35'
     $env:RESPONSE_DELAY_SECONDS = '0'
 
-    Write-Host 'Starting TradeLab with the default demonstration settings; volumes are preserved.'
-    Invoke-Compose @('up', '-d', '--build', '--force-recreate', '--wait')
+    if (-not $Prepared) {
+        Write-Host 'Starting TradeLab with the default demonstration settings; volumes are preserved.'
+        Invoke-Compose @('up', '-d', '--build', '--force-recreate', '--wait')
+    }
+    $elapsed = [Diagnostics.Stopwatch]::StartNew()
 
     $health = Invoke-LabRequest 'GET' "$ordersBase/health"
     Assert-Equal $health.Body.status 'up' 'Orders is healthy'
@@ -126,6 +132,8 @@ try {
 
     $evidence = [ordered]@{
         timestamp = [DateTimeOffset]::UtcNow.ToString('o')
+        success_id = $firstId
+        recovery_id = $pendingId
         initial_stock = $initialStock
         first_stock = $afterFirst
         duplicate_stock = $afterDuplicate
@@ -152,6 +160,7 @@ try {
         Assert-Equal $resolved.Body.status 'CONFIRMED' 'Replay retrieves the durable reservation outcome'
         $resolvedStock = [int](Invoke-LabRequest 'GET' "$inventoryBase/stock/COFFEE").Body.available
         Assert-Equal $resolvedStock $committedStock 'Timeout replay causes no additional stock deduction'
+        $evidence['timeout_id'] = $ambiguousId
         $evidence['timeout_http_status'] = $ambiguous.Status
         $evidence['post_commit_stock'] = $committedStock
         $evidence['timeout_replay_stock'] = $resolvedStock
@@ -159,6 +168,8 @@ try {
         $evidence['timeout_replay_trace'] = $resolved.TraceId
         $finalStock = $resolvedStock
     }
+    $evidence['experiment_seconds'] = [Math]::Round($elapsed.Elapsed.TotalSeconds, 2)
+    Write-Host "Experiment elapsed time: $($evidence['experiment_seconds']) seconds"
     if ($EvidencePath) {
         $evidence | ConvertTo-Json | Set-Content -LiteralPath $EvidencePath -Encoding utf8
     }

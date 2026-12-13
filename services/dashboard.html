@@ -506,6 +506,7 @@
                     <div class="form-actions">
                         <button class="action" type="submit">Submit order</button>
                         <button class="action secondary" id="replay" type="button">Replay same request</button>
+<button type="button" id="new-id">New order ID</button>
                     </div>
                 </form>
                 <p id="result" class="result" role="status" aria-live="polite">Use a new ID for a new order; reuse the
@@ -590,6 +591,11 @@
             <p class="footnote">This is a fixed record of the reported run, not a claim about the current database. Live
                 values above are queried from the running services.</p>
         </section>
+<section aria-labelledby="rationale-title">
+<h2 id="rationale-title">Architecture and design rationale</h2>
+<p>A modular monolith fits this domain. The lab uses independently deployed services to make uncertain remote outcomes, recovery and data ownership observable.</p>
+<nav aria-label="Architecture teaching material"><a href="/architecture">Compare monolith, SOA and microservices</a> · <a href="/architecture#data">Distributed data and transactions</a> · <a href="/architecture#diagrams">Architecture and experiment diagrams</a></nav>
+</section>
 <section aria-labelledby="lab-title">
 <h2 id="lab-title">Experiment laboratory</h2>
 <p><a href="/api/docs">Interactive API reference</a> provides request and response inspection.</p>
@@ -599,15 +605,16 @@
 <g fill="white" text-anchor="middle" font-size="14"><text x="55" y="40">Browser / API</text><text x="280" y="40" id="svg-orders">Orders container</text><text x="617" y="40" id="svg-inventory">Inventory container</text></g>
 <g fill="#102F31" text-anchor="middle" font-size="12"><text x="143" y="30">HTTP →</text><text x="445" y="26">REST + traceparent →</text><text x="445" y="44">Timeout, retry, breaker</text><text x="280" y="81">↓ owns</text><text x="617" y="81">↓ owns</text><text x="280" y="106">Orders SQLite volume</text><text x="617" y="106">Inventory SQLite volume</text><text x="450" y="146">Orders and Inventory emit correlated request logs</text></g>
 </svg>
-<details open><summary>A · Synchronous reservation</summary><p>Two local transactions implement one business operation across service boundaries. Hypothesis: a confirmed order reduces stock by its quantity. Record stock, submit a fresh ID, then compare the response and stock below. Concurrent orders can affect the observed delta.</p></details>
-<details><summary>B · Idempotency</summary><p>A repeated HTTP request should have one business effect. Replay the same ID and quantity, then change the quantity and submit again. Expect an unchanged stock count and HTTP 409 for conflicting reuse. The original reservation outcome is durable.</p></details>
-<details><summary>C · Partial failure</summary><p>Stop Inventory with <code>docker compose stop inventory</code> and submit a fresh order. Expect Orders to remain up and the order to remain PENDING. Stock is unavailable until Inventory returns.</p></details>
-<details><summary>D · Manual reconciliation</summary><p>Run <code>docker compose up -d --wait inventory</code>, wait for any breaker cooldown, then replay the exact pending request. Expect confirmation and one stock deduction. Reconciliation requires this explicit replay.</p></details>
-<details><summary>E · Ambiguous timeout</summary><p>Run <code>./scripts/demo.ps1 -Mode Full</code> for the asserted experiment. Inventory delays its response after committing. Expect PENDING while stock already reflects the reservation. The original replay confirms after restoring the delay and leaves stock unchanged.</p></details>
-<details><summary>F · Startup configuration</summary><p>Compare default zero delay with the Full run’s delayed response. The Inventory container is recreated to apply the setting, then restored. Compare the reported status and stock; a short timeout bounds socket waiting and the outcome may still be uncertain.</p></details>
+<details open><summary>A · Successful communication</summary><dl><dt>Problem</dt><dd>Could the order be confirmed against current stock?</dd><dt>Theory</dt><dd>Local ACID and synchronous REST across a process boundary.</dd><dt>Hypothesis</dt><dd>An order for q units becomes CONFIRMED and stock falls by q.</dd><dt>Procedure</dt><dd>Generate a new ID, set the quantity and submit.</dd><dt>Observation</dt><dd>Record the HTTP result, stock delta and both services’ trace records below.</dd><dt>Interpretation</dt><dd>Inventory commits stock and decision before Orders confirms.</dd><dt>Limitation</dt><dd>Concurrent activity can affect the measured stock difference.</dd></dl></details>
+<details><summary>B · Idempotent replay</summary><dl><dt>Problem</dt><dd>A caller may repeat a request after losing a response.</dd><dt>Theory</dt><dd>Bind the original payload and business outcome to a stable operation ID.</dd><dt>Hypothesis</dt><dd>Exact replay preserves outcome and stock. A changed quantity returns 409.</dd><dt>Procedure</dt><dd>Replay the successful order, then submit a different quantity with the same ID.</dd><dt>Observation</dt><dd>Record response status and compare the stock before and after.</dd><dt>Interpretation</dt><dd>Separate the number of requests from the number of business effects.</dd><dt>Limitation</dt><dd>New IDs are new business attempts.</dd></dl></details>
+<details><summary>C · Partial failure</summary><dl><dt>Problem</dt><dd>Inventory may stop while Orders remains available.</dd><dt>Theory</dt><dd>Independent processes isolate liveness; synchronous calls can fail.</dd><dt>Hypothesis</dt><dd>Orders stays UP, Inventory is DOWN and a new valid order remains PENDING.</dd><dt>Procedure</dt><dd>Run docker compose stop inventory in PowerShell. Generate a new ID, then submit three units.</dd><dt>Observation</dt><dd>Compare both health indicators and the HTTP 202 response.</dd><dt>Interpretation</dt><dd>Orders preserves uncertainty without promising stock.</dd><dt>Limitation</dt><dd>The dashboard displays the most recent reachable observation.</dd></dl></details>
+<details><summary>D · Recovery and reconciliation</summary><dl><dt>Problem</dt><dd>A pending order needs an authoritative outcome.</dd><dt>Theory</dt><dd>Client-driven replay queries Inventory with the original stable ID.</dd><dt>Hypothesis</dt><dd>Replay becomes CONFIRMED and deducts three units exactly once.</dd><dt>Procedure</dt><dd>Run docker compose up -d --wait inventory. Wait for breaker cooldown if needed, then replay the same ID and quantity.</dd><dt>Observation</dt><dd>Record confirmation, stock and the replay trace.</dd><dt>Interpretation</dt><dd>Recovery is initiated by the caller.</dd><dt>Limitation</dt><dd>Pending records can remain indefinitely without explicit replay.</dd></dl></details>
+<details><summary>E · Ambiguous post-commit timeout</summary><dl><dt>Problem</dt><dd>A caller can time out after the dependency commits.</dd><dt>Theory</dt><dd>The response and the local commit are separate events.</dd><dt>Hypothesis</dt><dd>Stock falls by two while Orders returns PENDING. Recovery confirms without a second deduction.</dd><dt>Procedure</dt><dd>Run ./scripts/demo.ps1 -Prepared -Mode Full after preflight. Follow the timeout ID printed in Evidence mode or the recent observations.</dd><dt>Observation</dt><dd>Compare the HTTP status, committed stock and replay stock from the runner.</dd><dt>Interpretation</dt><dd>A timeout leaves the remote outcome uncertain.</dd><dt>Limitation</dt><dd>A later replay uses its own trace ID. Join the two runs by operation ID.</dd></dl></details>
+<details><summary>F · Meaningful configuration change</summary><dl><dt>Problem</dt><dd>A timeout that works at baseline can fail under slower responses.</dd><dt>Theory</dt><dd>Inventory reads response delay at startup and sleeps after committing.</dd><dt>Hypothesis</dt><dd>At zero delay a valid order confirms immediately. At 1.5 seconds the 350 ms timeout can expire after commit.</dd><dt>Procedure</dt><dd>Compare the first and delayed requests in a Full run. The runner recreates Inventory and restores zero delay.</dd><dt>Observation</dt><dd>Compare the actual statuses, dependency events and stock values.</dd><dt>Interpretation</dt><dd>Response-delay settings alter customer-visible behaviour without changing the reservation invariant.</dd><dt>Limitation</dt><dd>The setting requires recreation. An isolated demonstration does not establish a universal timeout policy.</dd></dl></details>
 <p id="stock-delta" aria-live="polite">Submit or replay an order to measure stock before and after.</p>
 <p id="breaker-detail"></p>
-<h3>Recent correlated events</h3>
+<h3>Observed transaction timeline</h3>
+<p>Ordered by recorded wall-clock time. Use a trace ID to follow one HTTP request across services, or clear it to see retries and replays in the recent history.</p>
 <p id="observation-counts"></p>
 <p><label for="trace-filter">Trace ID filter</label> <input id="trace-filter" autocomplete="off"></p>
 <pre id="event-log" tabindex="0" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:24rem;overflow:auto"></pre>
@@ -662,7 +669,7 @@
             const version = ++snapshotVersion;
             const started = performance.now();
             try {
-                const response = await fetch('/api/dashboard', { cache: 'no-store' });
+                const response = await fetch('/api/dashboard', { cache: 'no-store', signal: AbortSignal.timeout(5000) });
                 if (!response.ok) throw new Error(`Snapshot returned HTTP ${response.status}`);
                 const data = await response.json();
                 if (version !== snapshotVersion) return;
@@ -672,7 +679,7 @@
                 byId('svg-orders').textContent = `Orders container · ${data.services.orders}`;
                 byId('svg-inventory').textContent = `Inventory container · ${data.services.inventory}`;
                 const r = data.resilience;
-                byId('breaker-detail').textContent = `Breaker: ${r.failure_count}/${r.failure_threshold} failures · cooldown ${r.cooldown_seconds}s · max ${r.max_attempts} attempts · last failure ${r.last_failure || 'none observed'}`;
+                byId('breaker-detail').textContent = `Breaker: ${r.failure_count}/${r.failure_threshold} failures · cooldown ${r.cooldown_seconds}s · closed-state max ${r.max_attempts} attempts · half-open uses one probe · last failure ${r.last_failure || 'none observed'}`;
                 byId('stock').textContent = data.stock ?? 'Unavailable';
                 byId('confirmed').textContent = data.order_counts.confirmed;
                 byId('pending').textContent = data.order_counts.pending;
@@ -698,7 +705,9 @@
                 byId('svg-orders').textContent = 'Orders container · UNKNOWN';
                 byId('svg-inventory').textContent = 'Inventory container · UNKNOWN';
                 byId('overall-dot').classList.add('down');
-
+                byId('stock').textContent = 'Unavailable';
+                byId('breaker').textContent = 'Unknown';
+                byId('breaker-detail').textContent = 'Current breaker observation unavailable';
             }
         }
 
@@ -717,6 +726,9 @@
             if (form.dataset.busy) return;
             form.dataset.busy = 'true';
             result.textContent = 'Sending request...';
+            byId('trace').textContent = 'Waiting for the current response';
+            byId('trace-filter').value = '';
+            renderEvents();
             const before = await stockReading();
             const started = performance.now();
             try {
@@ -726,6 +738,8 @@
                 });
                 const body = await response.json();
                 lastTrace = response.headers.get('X-Trace-Id') || '';
+                byId('trace-filter').value = lastTrace;
+                renderEvents();
                 byId('trace').textContent = `Request trace: ${lastTrace || 'not returned'}`;
                 result.textContent = `HTTP ${response.status} · ${body.status || body.error || 'Request complete'} · ID ${id} · ${Math.round(performance.now() - started)} ms`;
                 if (!response.ok && response.status !== 202) result.classList.add('error');
@@ -740,10 +754,14 @@
         }
 
         byId('trace-filter').addEventListener('input', renderEvents);
+        byId('new-id').addEventListener('click', () => {
+            byId('order-id').value = `demo-${crypto.randomUUID()}`;
+            byId('order-id').focus();
+        });
         form.addEventListener('submit', submitOrder);
         byId('replay').addEventListener('click', () => submitOrder());
         byId('refresh').addEventListener('click', refreshSnapshot);
-        byId('order-id').value = `demo-${crypto.randomUUID().slice(0, 8)}`;
+        byId('order-id').value = `demo-${crypto.randomUUID()}`;
         async function pollSnapshot() {
             await refreshSnapshot();
             window.setTimeout(pollSnapshot, 4000);

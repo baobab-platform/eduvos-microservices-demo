@@ -4,6 +4,14 @@ info:
   version: 1.1.0
   description: Independent Orders and Inventory service APIs. No production authentication; local lab only.
 paths:
+  /architecture:
+    servers: [{url: 'http://localhost:8000'}]
+    get:
+      operationId: architectureTeachingGuide
+      responses:
+        '200':
+          description: Offline architectural teaching guide and conceptual diagrams
+          content: {text/html: {schema: {type: string}}}
   /api/docs:
     servers: [{url: 'http://localhost:8000'}]
     get:
@@ -175,7 +183,7 @@ components:
         failure_threshold: {type: integer, minimum: 1}
         cooldown_seconds: {type: number}
         last_failure: {type: [string, 'null']}
-        max_attempts: {type: integer, minimum: 1}
+        max_attempts: {type: integer, minimum: 1, description: Maximum closed-circuit attempts. A half-open probe makes one attempt.}
         timeout_seconds: {type: number}
         retries: {type: integer}
         breaker: {enum: [CLOSED, OPEN, HALF_OPEN]}

@@ -12,15 +12,21 @@ docker compose up --build -d --wait
 
 Open the browser dashboard at [http://localhost:8000](http://localhost:8000). It is served by Orders on the existing loopback-only port; the dashboard snapshot is read-only, and order actions use the same API as the CLI demo. For the automated Windows demonstration, run `./scripts/demo.ps1` in PowerShell from the repository. It uses unique IDs, retains the existing volumes and restores Inventory after the outage experiment.
 
-```sh
-curl http://localhost:8001/stock/COFFEE
-curl -i -X POST http://localhost:8000/orders/demo-1 \
-  -H 'Content-Type: application/json' -d '{"sku":"COFFEE","quantity":2}'
-curl http://localhost:8000/orders/demo-1
-docker compose logs --tail=20 orders inventory
+```powershell
+$id = 'demo-' + [guid]::NewGuid().ToString('N')
+$stockUrl = 'http://127.0.0.1:8001/stock/COFFEE'
+$ordersUrl = "http://127.0.0.1:8000/orders/$id"
+$start = (Invoke-RestMethod $stockUrl).available
+$payload = @{ sku = 'COFFEE'; quantity = 2 } | ConvertTo-Json -Compress
+Invoke-RestMethod $ordersUrl -Method Post -ContentType 'application/json' -Body $payload
+Invoke-RestMethod $ordersUrl -Method Post -ContentType 'application/json' -Body $payload
+if ((Invoke-RestMethod $stockUrl).available -ne ($start - 2)) {
+    throw 'Expected one two-unit deduction. Check stock and service health.'
+}
 ```
 
-On a fresh database, stock starts at 100 units; the order confirms and stock becomes 98. Repeating the same POST does not reserve another two units. Use a new ID for a new order. A different payload with the same ID is refused (409).
+Start with at least two units and avoid concurrent orders for this comparison. Exact replay keeps the original business outcome. A different payload for the same ID returns HTTP 409.
+
 
 ## Architecture
 
@@ -87,10 +93,16 @@ Prerequisites are Docker Desktop with Docker Compose and PowerShell. Python 3.13
 ```powershell
 docker compose up -d --build --wait
 ./scripts/demo.ps1 -Mode Preflight
-./scripts/demo.ps1 -Mode Quick
-./scripts/demo.ps1 -Mode Evidence -EvidencePath ./tradelab-evidence.json
+./scripts/demo.ps1 -Prepared -Mode Quick
+./scripts/demo.ps1 -Prepared -Mode Evidence -EvidencePath ./tradelab-evidence.json
 ```
 
 Quick uses five units and rehearses success, duplication, outage and replay. Full adds the ambiguous timeout experiment and uses seven units. Evidence runs Full and saves the observed results. The automation recreates services with lab defaults, retains the volumes and restores Inventory after controlled faults. Use a separate Compose project and unused host ports to protect an existing demonstration stack.
 
 Start with [Windows troubleshooting](docs/maintenance.md#windows-troubleshooting) if a published port is unreachable. For offline teaching, build the images before disconnecting and use `docker compose up -d --no-build --wait`.
+
+## Architecture teaching material
+
+Open the [offline architecture guide](http://127.0.0.1:8000/architecture) from the dashboard. Its decision matrix compares a modular monolith, SOA and the implemented microservices. The diagrams explain service ownership, transaction boundaries, failure and reconciliation.
+
+Run `./scripts/demo.ps1 -Prepared -Mode Quick` after startup and preflight to keep builds outside the timed lecture. See the [Windows runbook](docs/demo.md) for the complete sequence and stock assertions.

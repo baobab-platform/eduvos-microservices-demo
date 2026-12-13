@@ -16,3 +16,13 @@
 | Reproducible source and synthetic data | Self-contained repository; native fallback | Public base image needed for initial Docker build |
 
 The PowerPoint presentation remains a separate academic deliverable; the repository now includes slide-ready integration notes, not an edited deck. This project is not a fork of Baobab. No proprietary files are required.
+
+## Architecture refinement traceability
+
+| Teaching requirement | Implementation and evidence |
+| --- | --- |
+| Alternatives, domain responsibilities and quality attributes | Dashboard rationale and decision matrix at `/architecture`, with 14 labelled diagrams |
+| Communication and transactional consistency | Architecture guide and OpenAPI, supported by real restart, concurrent reservation and replay tests |
+| Scientific procedure and evidence | Seven-step experiment cards, `docs/demo.md` and PowerShell Evidence mode |
+| Observable resilience | `/api/resilience`, trace filter and actual probe, open, reopen and close records |
+| Offline and interview readiness | Local assets, prepared execution mode and recorded evidence in `docs/qualification.md` |
