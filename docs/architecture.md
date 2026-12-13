@@ -73,6 +73,8 @@ CAP concerns consistency versus availability under network partition; this exper
 
 Requests generate a trace ID and span ID and pass a W3C-shaped `traceparent` header downstream. JSON logs include trace and parent span IDs, status and elapsed time; retry/circuit decisions are logged. This permits causal correlation across processes but does not export OTLP or implement a complete tracing SDK/backend. Health checks measure process responsiveness, not global readiness. No credentials or real identities are used. Loopback host bindings and non-root containers reduce exposure; there is no authentication, TLS or tenancy. Never expose the lab publicly or use it for real transactions.
 
+The teaching dashboard is static HTML served by Orders on the existing loopback-bound port. Its same-origin, read-only snapshot reads Orders-owned order state and probes Inventory health/stock; the browser does not connect directly to Inventory. It does not participate in order decisions, add a service boundary, or reconcile pending orders.
+
 ## 6. References and further study
 
 - Evans, E. (2003). *Domain-Driven Design*. Addison-Wesley.

@@ -4,6 +4,61 @@ info:
   version: 1.0.0
   description: Independent Orders and Inventory service APIs. No production authentication; local lab only.
 paths:
+  /:
+    servers: [{url: 'http://localhost:8000'}]
+    get:
+      operationId: teachingDashboard
+      summary: Serve the local browser dashboard
+      responses:
+        '200':
+          description: Self-contained HTML dashboard
+          content: {text/html: {schema: {type: string}}}
+  /api/dashboard:
+    servers: [{url: 'http://localhost:8000'}]
+    get:
+      operationId: getTeachingSnapshot
+      summary: Read-only service, stock, order and resilience snapshot
+      responses:
+        '200':
+          description: Current live state for the teaching dashboard
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [services, stock, orders_list, order_counts, resilience]
+                properties:
+                  services:
+                    type: object
+                    required: [orders, inventory]
+                    properties:
+                      orders: {const: UP}
+                      inventory: {enum: [UP, DOWN]}
+                  stock: {type: [integer, 'null'], minimum: 0}
+                  orders_list:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, sku, quantity, status]
+                      properties:
+                        id: {type: string}
+                        sku: {type: string}
+                        quantity: {type: integer}
+                        status: {enum: [PENDING, CONFIRMED, REJECTED]}
+                  order_counts:
+                    type: object
+                    required: [confirmed, pending, rejected]
+                    properties:
+                      confirmed: {type: integer}
+                      pending: {type: integer}
+                      rejected: {type: integer}
+                  resilience:
+                    type: object
+                    required: [timeout_seconds, retries, breaker, breaker_remaining_seconds]
+                    properties:
+                      timeout_seconds: {type: number}
+                      retries: {type: integer}
+                      breaker: {enum: [CLOSED, OPEN, HALF_OPEN]}
+                      breaker_remaining_seconds: {type: number}
   /health:
     servers: [{url: 'http://localhost:8000'}, {url: 'http://localhost:8001'}]
     get:

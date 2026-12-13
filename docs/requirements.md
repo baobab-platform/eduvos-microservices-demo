@@ -10,6 +10,9 @@
 | Failure/resilience | Bounded timeout/retry, circuit breaker, pending state, replay | Actual native failure and ambiguity tests; live runbook |
 | Testing, monitoring, logging and tracing | HTTP integration tests, health endpoints, structured trace logs | No full monitoring backend or OpenTelemetry exporter |
 | Live code/config modification | Timeout and post-commit delay experiment | Rehearse Compose sequence |
+| Browser teaching dashboard | Same-origin HTML at Orders root; live service, stock, order and breaker snapshot | Local-only, unauthenticated; configuration changes still require service recreation |
+| Repeatable Windows demonstration | `scripts/demo.ps1` verifies idempotency, outage, Orders health and explicit replay without resetting volumes | Resets containers to demo defaults; preserves durable volumes and restores Inventory |
+| Lecture integration | Slide-ready claims and discussion in `docs/lecture-integration.md` | No PowerPoint source file is present in the workspace |
 | Reproducible source and synthetic data | Self-contained repository; native fallback | Public base image needed for initial Docker build |
 
-The PowerPoint presentation remains a separate academic deliverable. This project is not a fork of Baobab. No proprietary files are required.
+The PowerPoint presentation remains a separate academic deliverable; the repository now includes slide-ready integration notes, not an edited deck. This project is not a fork of Baobab. No proprietary files are required.

@@ -8,6 +8,11 @@ Requirements: Docker Engine/Desktop and Compose v2, or Python 3.13 for the nativ
 
 ```sh
 docker compose up --build -d --wait
+```
+
+Open the browser dashboard at [http://localhost:8000](http://localhost:8000). It is served by Orders on the existing loopback-only port; the dashboard snapshot is read-only, and order actions use the same API as the CLI demo. For the automated Windows demonstration, run `./scripts/demo.ps1` in PowerShell from the repository. It uses unique IDs, retains the existing volumes and restores Inventory after the outage experiment.
+
+```sh
 curl http://localhost:8001/stock/COFFEE
 curl -i -X POST http://localhost:8000/orders/demo-1 \
   -H 'Content-Type: application/json' -d '{"sku":"COFFEE","quantity":2}'
@@ -42,6 +47,7 @@ Orders owns the order lifecycle. Inventory owns stock and reservation outcomes. 
 |---|---|
 | [Architecture and decisions](docs/architecture.md) | Theory, alternatives, boundaries, trade-offs and future extensions |
 | [Interview runbook](docs/demo.md) | Four-minute demonstration, live configuration change, fallback and cleanup |
+| [Lecture integration notes](docs/lecture-integration.md) | Slide-ready claims, experiment evidence and discussion prompts |
 | [API specification](docs/openapi.yaml) | OpenAPI 3.1 contracts for both services |
 | [Maintenance](docs/maintenance.md) | Repository layout, configuration, testing and change guidance |
 | [Requirements matrix](docs/requirements.md) | Interview requirement-to-evidence mapping |

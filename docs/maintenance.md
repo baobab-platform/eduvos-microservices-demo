@@ -5,11 +5,13 @@
 - `services/common.py`: HTTP request handling, validation, database connections, trace context and JSON logging.
 - `services/orders.py`: order lifecycle, dependency adapter and resilience policy.
 - `services/inventory.py`: atomic inventory reservations and deterministic post-commit latency injection.
+- `services/dashboard.html`: same-origin local teaching dashboard; live snapshot served by Orders.
 - `Dockerfile` and `compose.yaml`: separate builds of two processes and separate durable volumes.
 - `tests/test_integration.py`: real HTTP and persistence tests using disposable databases.
 - `tests/compose_smoke.py`: container-level smoke test.
+- `scripts/demo.ps1`: repeatable PowerShell outage, replay and idempotency demonstration without volume reset.
 - `.github/workflows/ci.yml`: native and container tests.
-- `docs/`: architecture decisions, API contract, demonstration runbook and requirement traceability.
+- `docs/`: architecture decisions, API contract, demonstration runbook, lecture integration and requirement traceability.
 
 ## Configuration
 
@@ -24,6 +26,8 @@
 | RESPONSE_DELAY_SECONDS | 0 | Inventory; synthetic latency after commit |
 
 Environment changes require process restart or Compose recreation. A copy of `.env.example` may be saved as `.env` for repeatable configuration. Do not commit credentials. The public Python image tag is a maintenance-friendly moving patch tag, not an immutable supply-chain lock. Pin a reviewed digest if repeatable byte-for-byte builds are required.
+
+The dashboard and both service ports remain bound to loopback by Compose. The dashboard snapshot reports live health, stock, the latest 50 orders and Orders resilience configuration; it is not an authenticated or production observability surface. Changing latency or timeout values still requires Compose recreation, as does any environment-based configuration change.
 
 ## Change process
 

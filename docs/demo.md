@@ -1,15 +1,16 @@
 # Interview runbook — approximately four minutes, after preflight
 
-The lecture remains centred on Baobab; TradeLab is a small supporting experiment. Pre-build and start containers before screen sharing. Run automated tests and this sequence at least once; timing is a target, not a measured guarantee. Use a fresh isolated demo database or new order IDs. Commands below assume a POSIX shell (macOS/Linux/Git Bash); on PowerShell use `curl.exe` and adapt environment assignment.
+The lecture remains centred on Baobab; TradeLab is a small supporting experiment. Pre-build and start containers before screen sharing. Run automated tests and this sequence at least once; timing is a target, not a measured guarantee. Use new order IDs; the PowerShell script generates unique IDs and preserves durable volumes. Commands below assume a POSIX shell (macOS/Linux/Git Bash); on PowerShell use `curl.exe` and adapt environment assignment.
 
 ## 0. Preflight (not during the lecture)
 
 ```sh
-docker compose down -v  # destroys ONLY the lab's project volumes; use only in a disposable demo
 docker compose up -d --build --wait
 python -m unittest discover -s tests -v
 docker compose ps
 ```
+
+Open [http://localhost:8000](http://localhost:8000) to show live health, stock, order lifecycle and breaker state. Run the repeatable Windows experiment with `./scripts/demo.ps1`; it does not erase volumes and restores Inventory even if a check fails. The latency/timeout experiment below remains a separate manual activity because it recreates services with changed environment settings.
 
 ## 1. Normal communication (45 seconds)
 
@@ -26,7 +27,7 @@ Expect 200, CONFIRMED, stock 98. Show the two independent containers and discuss
 ```sh
 docker compose stop inventory
 curl -i -X POST http://localhost:8000/orders/outage \
-  -H 'Content-Type: application/json' -d '{"sku":"COFFEE","quantity":2}'
+  -H 'Content-Type: application/json' -d '{"sku":"COFFEE","quantity":3}'
 curl http://localhost:8000/health
 ```
 
@@ -37,11 +38,11 @@ Expect 202 PENDING and healthy Orders. Ask: should a system promise a reservatio
 ```sh
 docker compose up -d --wait inventory
 curl -i -X POST http://localhost:8000/orders/outage \
-  -H 'Content-Type: application/json' -d '{"sku":"COFFEE","quantity":2}'
+  -H 'Content-Type: application/json' -d '{"sku":"COFFEE","quantity":3}'
 curl http://localhost:8001/stock/COFFEE
 ```
 
-Expect confirmed, stock 96. Repeat the same POST: stock remains 96. If multiple exhausted calls opened the breaker, wait at least three seconds before replay.
+Expect confirmed, stock 95. Repeat the same POST: stock remains 95. If multiple exhausted calls opened the breaker, wait at least three seconds before replay.
 
 ## 4. Meaningful live configuration change (90 seconds)
 

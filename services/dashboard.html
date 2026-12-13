@@ -1,0 +1,674 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f3f5f2">
+    <title>TradeLab | Distributed Systems Laboratory</title>
+    <style>
+        :root {
+            color-scheme: light;
+            --paper: #f3f5f2;
+            --ink: #172321;
+            --muted: #64716d;
+            --line: #cbd4ce;
+            --panel: #e8ede8;
+            --accent: #c74634;
+            --good: #087c68;
+            --warn: #a45b11;
+            --bad: #b42f38;
+            --serif: Georgia, 'Times New Roman', serif;
+            --sans: 'Segoe UI', Tahoma, sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            color: var(--ink);
+            background-color: var(--paper);
+            background-image: linear-gradient(90deg, transparent 39px, rgba(23, 35, 33, .035) 40px, transparent 41px),
+                linear-gradient(rgba(23, 35, 33, .025) 1px, transparent 1px);
+            background-size: 80px 100%, 100% 32px;
+            font: 15px/1.5 var(--sans);
+        }
+
+        button,
+        input {
+            font: inherit;
+        }
+
+        button {
+            cursor: pointer;
+        }
+
+        .shell {
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 28px clamp(18px, 4vw, 56px) 48px;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            gap: 20px;
+            border-bottom: 2px solid var(--ink);
+            padding-bottom: 18px;
+        }
+
+        .eyebrow,
+        .label,
+        th {
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+        }
+
+        .eyebrow {
+            color: var(--accent);
+            margin: 0 0 4px;
+        }
+
+        h1 {
+            font: 48px/.98 var(--serif);
+            margin: 0;
+            letter-spacing: 0;
+        }
+
+        .subtitle {
+            margin: 7px 0 0;
+            color: var(--muted);
+        }
+
+        .live-mark {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--muted);
+            font-size: 12px;
+            white-space: nowrap;
+        }
+
+        .dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: var(--good);
+        }
+
+        .dot.down {
+            background: var(--bad);
+        }
+
+        .overview {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            margin: 24px 0 30px;
+            border-block: 1px solid var(--line);
+        }
+
+        .metric {
+            padding: 14px 18px 16px 0;
+            min-width: 0;
+        }
+
+        .metric+.metric {
+            border-left: 1px solid var(--line);
+            padding-left: 18px;
+        }
+
+        .metric-value {
+            display: block;
+            font: 38px/.98 var(--serif);
+            margin: 7px 0 4px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .metric-note {
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .label {
+            color: var(--muted);
+        }
+
+        .workspace {
+            display: grid;
+            grid-template-columns: minmax(0, 1.15fr) minmax(320px, .85fr);
+            gap: clamp(24px, 5vw, 64px);
+        }
+
+        section {
+            min-width: 0;
+        }
+
+        h2 {
+            font: 25px/1.1 var(--serif);
+            margin: 0 0 15px;
+            letter-spacing: 0;
+        }
+
+        h3 {
+            font: 18px/1.2 var(--serif);
+            margin: 0 0 12px;
+            letter-spacing: 0;
+        }
+
+        .service-list {
+            border-top: 1px solid var(--line);
+        }
+
+        .service {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            align-items: center;
+            border-bottom: 1px solid var(--line);
+            padding: 11px 0;
+        }
+
+        .service-name {
+            font-weight: 650;
+        }
+
+        .state {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--good);
+        }
+
+        .state.down {
+            color: var(--bad);
+        }
+
+        .resilience {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            margin: 18px 0 0;
+            border-top: 1px solid var(--line);
+            border-bottom: 1px solid var(--line);
+        }
+
+        .resilience>div {
+            padding: 11px 10px 12px 0;
+            min-width: 0;
+        }
+
+        .resilience>div+div {
+            border-left: 1px solid var(--line);
+            padding-left: 12px;
+        }
+
+        .resilience strong {
+            display: block;
+            margin-top: 4px;
+            font-size: 14px;
+        }
+
+        .experiment-note {
+            margin: 16px 0 0;
+            padding-left: 13px;
+            border-left: 3px solid var(--accent);
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .order-form {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 88px;
+            gap: 10px;
+        }
+
+        .field {
+            display: grid;
+            gap: 5px;
+        }
+
+        .field label {
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        input {
+            width: 100%;
+            min-width: 0;
+            border: 1px solid #aebbb3;
+            background: rgba(255, 255, 255, .7);
+            color: var(--ink);
+            padding: 9px 10px;
+            border-radius: 2px;
+        }
+
+        input:focus {
+            outline: 2px solid var(--good);
+            outline-offset: 1px;
+        }
+
+        .form-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            grid-column: 1 / -1;
+            margin-top: 3px;
+        }
+
+        .action {
+            border: 1px solid var(--ink);
+            border-radius: 2px;
+            background: var(--ink);
+            color: white;
+            padding: 8px 12px;
+            font-weight: 650;
+        }
+
+        .action.secondary {
+            color: var(--ink);
+            background: transparent;
+        }
+
+        .action:hover {
+            background: var(--good);
+            border-color: var(--good);
+            color: white;
+        }
+
+        .result {
+            min-height: 23px;
+            margin: 10px 0 0;
+            color: var(--muted);
+            font-size: 12px;
+            overflow-wrap: anywhere;
+        }
+
+        .result.error {
+            color: var(--bad);
+        }
+
+        .wide {
+            margin-top: 34px;
+        }
+
+        .section-heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 16px;
+            border-bottom: 1px solid var(--ink);
+            padding-bottom: 10px;
+        }
+
+        .section-heading h2 {
+            margin: 0;
+        }
+
+        .refresh {
+            border: 0;
+            background: transparent;
+            color: var(--good);
+            text-decoration: underline;
+            text-underline-offset: 3px;
+            font-size: 12px;
+            padding: 4px;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+        }
+
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            font-size: 13px;
+        }
+
+        th {
+            text-align: left;
+            color: var(--muted);
+            padding: 10px 8px 8px 0;
+        }
+
+        td {
+            padding: 10px 8px 10px 0;
+            border-top: 1px solid var(--line);
+            vertical-align: top;
+        }
+
+        td:first-child {
+            font-family: var(--serif);
+            font-size: 15px;
+        }
+
+        .status {
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+        .recorded {
+            margin-top: 22px;
+            background: var(--panel);
+            padding: 18px clamp(14px, 2vw, 24px);
+        }
+
+        .recorded .section-heading {
+            border-color: var(--line);
+        }
+
+        .recorded table td {
+            border-color: #d3dbd5;
+        }
+
+        .recorded table th {
+            padding-top: 13px;
+        }
+
+        .footnote {
+            color: var(--muted);
+            font-size: 12px;
+            margin: 11px 0 0;
+        }
+
+        .trace {
+            margin-top: 17px;
+            color: var(--muted);
+            font-size: 12px;
+            overflow-wrap: anywhere;
+        }
+
+        @media (max-width: 760px) {
+            .shell {
+                padding-top: 20px;
+            }
+
+            header {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
+            h1 {
+                font-size: 42px;
+            }
+
+            .overview {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .metric:nth-child(3) {
+                border-left: 0;
+                padding-left: 0;
+                border-top: 1px solid var(--line);
+            }
+
+            .metric:nth-child(4) {
+                border-top: 1px solid var(--line);
+            }
+
+            .workspace {
+                grid-template-columns: 1fr;
+            }
+
+            .wide {
+                margin-top: 27px;
+            }
+        }
+
+        @media (prefers-reduced-motion: no-preference) {
+
+            header,
+            .overview,
+            .workspace,
+            .wide {
+                animation: arrive .45s ease-out both;
+            }
+
+            .overview {
+                animation-delay: .06s;
+            }
+
+            .workspace {
+                animation-delay: .12s;
+            }
+
+            .wide {
+                animation-delay: .18s;
+            }
+
+            @keyframes arrive {
+                from {
+                    opacity: 0;
+                    transform: translateY(7px);
+                }
+
+                to {
+                    opacity: 1;
+                    transform: translateY(0);
+                }
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <main class="shell">
+        <header>
+            <div>
+                <p class="eyebrow">Distributed Systems Laboratory</p>
+                <h1>TradeLab</h1>
+                <p class="subtitle">A live view of service autonomy, failure and explicit replay.</p>
+            </div>
+            <div class="live-mark"><span id="overall-dot" class="dot"></span><span id="updated">Connecting to local
+                    services...</span></div>
+        </header>
+
+        <div class="overview" aria-label="Current system metrics">
+            <div class="metric"><span class="label">Available stock</span><strong id="stock"
+                    class="metric-value">--</strong><span class="metric-note">COFFEE units, live</span></div>
+            <div class="metric"><span class="label">Confirmed orders</span><strong id="confirmed"
+                    class="metric-value">--</strong><span class="metric-note">Orders database</span></div>
+            <div class="metric"><span class="label">Pending orders</span><strong id="pending"
+                    class="metric-value">--</strong><span class="metric-note">Require client replay</span></div>
+            <div class="metric"><span class="label">Recorded duplicate effect</span><strong
+                    class="metric-value">0</strong><span class="metric-note">In the observed qualification run</span>
+            </div>
+        </div>
+
+        <div class="workspace">
+            <section aria-labelledby="services-title">
+                <h2 id="services-title">Service and resilience state</h2>
+                <div class="service-list">
+                    <div class="service"><span class="service-name">Orders Service</span><span id="orders-state"
+                            class="state">CHECKING</span></div>
+                    <div class="service"><span class="service-name">Inventory Service</span><span id="inventory-state"
+                            class="state">CHECKING</span></div>
+                </div>
+                <div class="resilience" aria-label="Orders resilience configuration">
+                    <div><span class="label">Dependency timeout</span><strong id="timeout">--</strong></div>
+                    <div><span class="label">Retry budget</span><strong id="retries">--</strong></div>
+                    <div><span class="label">Circuit breaker</span><strong id="breaker">--</strong></div>
+                </div>
+                <p class="experiment-note">Recovery is client-driven: replay the same order ID and payload after
+                    Inventory returns. No background reconciler is implemented.</p>
+            </section>
+
+            <section aria-labelledby="order-title">
+                <h2 id="order-title">Run an order experiment</h2>
+                <form id="order-form" class="order-form">
+                    <div class="field"><label for="order-id">Stable order ID</label><input id="order-id" name="orderId"
+                            maxlength="80" pattern="[A-Za-z0-9_-]+" required></div>
+                    <div class="field"><label for="quantity">Quantity</label><input id="quantity" name="quantity"
+                            type="number" min="1" max="100" value="2" required></div>
+                    <div class="form-actions">
+                        <button class="action" type="submit">Submit order</button>
+                        <button class="action secondary" id="replay" type="button">Replay same request</button>
+                    </div>
+                </form>
+                <p id="result" class="result" role="status" aria-live="polite">Use a new ID for a new order; reuse the
+                    same ID to demonstrate idempotency.</p>
+                <p id="trace" class="trace">Request trace: none yet</p>
+            </section>
+        </div>
+
+        <section class="wide" aria-labelledby="history-title">
+            <div class="section-heading">
+                <h2 id="history-title">Recent order lifecycle</h2><button id="refresh" class="refresh"
+                    type="button">Refresh snapshot</button>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Order ID</th>
+                            <th>SKU</th>
+                            <th>Qty</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="orders-table">
+                        <tr>
+                            <td colspan="4">Loading live orders...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="wide recorded" aria-labelledby="recorded-title">
+            <div class="section-heading">
+                <h2 id="recorded-title">Recorded qualification run</h2><span class="label">Observed results supplied
+                    with this lab</span>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Experiment</th>
+                            <th>Outcome</th>
+                            <th>Available stock</th>
+                            <th>Evidence</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Initial state</td>
+                            <td>Ready</td>
+                            <td>100</td>
+                            <td>Pass</td>
+                        </tr>
+                        <tr>
+                            <td>Order two units</td>
+                            <td>CONFIRMED</td>
+                            <td>98</td>
+                            <td>Pass</td>
+                        </tr>
+                        <tr>
+                            <td>Repeat identical order</td>
+                            <td>CONFIRMED</td>
+                            <td>98</td>
+                            <td>No second deduction</td>
+                        </tr>
+                        <tr>
+                            <td>Stop Inventory; order three</td>
+                            <td>PENDING</td>
+                            <td>Unavailable</td>
+                            <td>Orders stayed UP</td>
+                        </tr>
+                        <tr>
+                            <td>Restore Inventory; replay pending ID</td>
+                            <td>CONFIRMED</td>
+                            <td>95</td>
+                            <td>Exactly five units deducted overall</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="footnote">This is a fixed record of the reported run, not a claim about the current database. Live
+                values above are queried from the running services.</p>
+        </section>
+    </main>
+    <script>
+        const byId = (id) => document.getElementById(id);
+        const form = byId('order-form');
+        const result = byId('result');
+        let lastTrace = '';
+
+        function setService(id, state) {
+            const element = byId(id);
+            element.textContent = state;
+            element.classList.toggle('down', state !== 'UP');
+        }
+
+        async function refreshSnapshot() {
+            const started = performance.now();
+            try {
+                const response = await fetch('/api/dashboard', { cache: 'no-store' });
+                if (!response.ok) throw new Error(`Snapshot returned HTTP ${response.status}`);
+                const data = await response.json();
+                const orders = data.orders_list || [];
+                byId('stock').textContent = data.stock ?? 'Unavailable';
+                byId('confirmed').textContent = data.order_counts.confirmed;
+                byId('pending').textContent = data.order_counts.pending;
+                setService('orders-state', data.services.orders);
+                setService('inventory-state', data.services.inventory);
+                byId('overall-dot').classList.toggle('down', data.services.inventory !== 'UP');
+                byId('timeout').textContent = `${data.resilience.timeout_seconds}s`;
+                byId('retries').textContent = String(data.resilience.retries);
+                byId('breaker').textContent = data.resilience.breaker === 'OPEN'
+                    ? `OPEN (${data.resilience.breaker_remaining_seconds}s)` : data.resilience.breaker;
+                byId('updated').textContent = `Snapshot ${Math.round(performance.now() - started)} ms · refreshed ${new Date().toLocaleTimeString()}`;
+                byId('orders-table').innerHTML = orders.length
+                    ? orders.map((order) => `<tr><td>${escapeHtml(order.id)}</td><td>${escapeHtml(order.sku)}</td><td>${order.quantity}</td><td class="status">${escapeHtml(order.status)}</td></tr>`).join('')
+                    : '<tr><td colspan="4">No orders recorded yet.</td></tr>';
+            } catch (error) {
+                byId('updated').textContent = 'Orders dashboard unavailable';
+                byId('overall-dot').classList.add('down');
+                result.textContent = error.message;
+                result.classList.add('error');
+            }
+        }
+
+        function escapeHtml(value) {
+            return String(value).replace(/[&<>"']/g, (character) => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[character]);
+        }
+
+        async function submitOrder(event) {
+            event?.preventDefault();
+            const id = byId('order-id').value.trim();
+            const quantity = Number(byId('quantity').value);
+            if (!id || !Number.isInteger(quantity) || quantity < 1 || quantity > 100) return;
+            result.classList.remove('error');
+            result.textContent = 'Sending request...';
+            try {
+                const response = await fetch(`/orders/${encodeURIComponent(id)}`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ sku: 'COFFEE', quantity })
+                });
+                const body = await response.json();
+                lastTrace = response.headers.get('X-Trace-Id') || '';
+                byId('trace').textContent = `Request trace: ${lastTrace || 'not returned'}`;
+                result.textContent = `HTTP ${response.status} · ${body.status || body.error || 'Request complete'} · ID ${id}`;
+                if (!response.ok && response.status !== 202) result.classList.add('error');
+            } catch (error) {
+                result.textContent = `Request failed: ${error.message}`;
+                result.classList.add('error');
+            }
+            await refreshSnapshot();
+        }
+
+        form.addEventListener('submit', submitOrder);
+        byId('replay').addEventListener('click', () => submitOrder());
+        byId('refresh').addEventListener('click', refreshSnapshot);
+        byId('order-id').value = `demo-${crypto.randomUUID().slice(0, 8)}`;
+        refreshSnapshot();
+        window.setInterval(refreshSnapshot, 4000);
+    </script>
+</body>
+
+</html>
