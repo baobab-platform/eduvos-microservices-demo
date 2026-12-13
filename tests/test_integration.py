@@ -1,5 +1,6 @@
 """Real process / HTTP / SQLite tests; no mocked dependency."""
 
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import socket
@@ -31,7 +32,8 @@ def call(base, path, data=None):
         with urllib.request.urlopen(req, timeout=8) as r:
             return r.status, json.load(r), r.headers["X-Trace-Id"]
     except urllib.error.HTTPError as r:
-        return r.code, json.load(r), r.headers["X-Trace-Id"]
+        with r:
+            return r.code, json.load(r), r.headers["X-Trace-Id"]
 
 
 class Integration(unittest.TestCase):
@@ -51,7 +53,7 @@ class Integration(unittest.TestCase):
             "PORT": str(self.ports[name]),
             "DB_PATH": str(Path(self.tmp.name) / (name + ".sqlite")),
             "INVENTORY_URL": self.urls["inventory"],
-            "DEPENDENCY_TIMEOUT_SECONDS": "0.15",
+            "DEPENDENCY_TIMEOUT_SECONDS": "0.5",
             "DEPENDENCY_RETRIES": "1",
             "BREAKER_COOLDOWN_SECONDS": "0.5",
             "RESPONSE_DELAY_SECONDS": "0",
@@ -114,14 +116,65 @@ class Integration(unittest.TestCase):
         self.assertEqual(call(self.urls["orders"], "/health")[0], 200)
         self.start("inventory")
         time.sleep(0.6)
+        self.assertEqual(call(self.urls["orders"], "/api/dashboard")[1]["resilience"]["breaker"], "HALF_OPEN")
         self.assertEqual(self.order("a")[1]["status"], "CONFIRMED")
+        self.assertEqual(call(self.urls["orders"], "/api/dashboard")[1]["resilience"]["breaker"], "CLOSED")
         self.assertEqual(self.stock(), 98)
+
+    def test_failed_half_open_probe_reopens(self):
+        self.stop("inventory")
+        for key in ("a", "b"):
+            self.assertEqual(self.order(key)[0], 202)
+        def breaker():
+            return call(self.urls["orders"], "/api/resilience")[1]
+        self.assertEqual(breaker()["breaker"], "OPEN")
+        time.sleep(0.6)
+        self.assertEqual(breaker()["breaker"], "HALF_OPEN")
+        self.assertEqual(self.order("c")[0], 202)
+        self.assertEqual(breaker()["breaker"], "OPEN")
+        self.assertEqual(breaker()["failure_count"], 3)
+
+    def test_concurrent_duplicate_orders_and_competing_reservations(self):
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            orders = list(pool.map(self.order, ["shared"] * 8))
+        self.assertTrue(all(status in (200, 202) for status, _, _ in orders))
+        self.assertEqual(self.order("shared")[1]["status"], "CONFIRMED")
+        self.assertEqual(self.stock(), 98)
+
+        def reserve(key):
+            return call(self.urls["inventory"], "/reservations/" + key,
+                        {"sku": "COFFEE", "quantity": 30})
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            outcomes = list(pool.map(reserve, [str(i) for i in range(8)]))
+        self.assertEqual(sum(body["outcome"] == "RESERVED" for _, body, _ in outcomes), 3)
+        self.assertEqual(self.stock(), 8)
+        for index, (_, body, _) in enumerate(outcomes):
+            self.assertEqual(reserve(str(index))[1], body)
+        self.assertEqual(self.stock(), 8)
+
+    def test_trace_and_api_console(self):
+        with urllib.request.urlopen(self.urls["orders"] + "/api/docs") as response:
+            self.assertIn(b"TradeLab API reference", response.read())
+        result, _, trace_id = self.order("trace-order")
+        self.assertEqual(result, 200)
+        _, state, _ = call(self.urls["orders"], "/api/dashboard")
+        spans = {}
+        for name in ("orders", "inventory"):
+            spans[name] = next(event for event in state["observations"][name]["events"]
+                               if event.get("trace_id") == trace_id and event["event"] == "http_request")
+        self.assertEqual(spans["inventory"]["parent_span_id"], spans["orders"]["span_id"])
+        self.assertGreaterEqual(spans["inventory"]["duration_ms"], 0)
+        self.assertEqual(call(self.urls["orders"], "/api/inventory/stock/COFFEE")[1]["available"], 98)
 
     def test_ambiguous_post_commit_timeout(self):
         self.stop("inventory")
-        self.start("inventory", RESPONSE_DELAY_SECONDS="0.5")
+        self.start("inventory", RESPONSE_DELAY_SECONDS="1.6")
         self.assertEqual(self.order("lost")[0], 202)
         self.assertEqual(self.stock(), 98)
+        self.stop("orders")
+        self.start("orders")
+        self.assertEqual(call(self.urls["orders"], "/orders/lost")[1]["status"], "PENDING")
         self.stop("inventory")
         self.start("inventory")
         self.assertEqual(self.order("lost")[1]["status"], "CONFIRMED")

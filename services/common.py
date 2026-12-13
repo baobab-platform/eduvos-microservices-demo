@@ -2,12 +2,17 @@
 
 import json
 import logging
+import os
 import re
 import sqlite3
 import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from datetime import datetime, timezone
+from collections import deque
+from threading import Lock
+from urllib.parse import urlsplit
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 TRACE = re.compile(r"00-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})")
@@ -21,7 +26,27 @@ def database(path):
     return connection
 
 
+_observations = deque(maxlen=60)
+_observation_lock = Lock()
+_counts = {"success": 0, "failure": 0, "retry": 0, "dependency_failure": 0}
+
+
+def observations():
+    with _observation_lock:
+        return {"events": list(_observations), "counts": dict(_counts)}
+
+
 def event(**fields):
+    fields.setdefault("timestamp", datetime.now(timezone.utc).isoformat())
+    fields.setdefault("event", "http_request")
+    if fields.get("path") not in {"/health", "/api/dashboard", "/observations"}:
+        with _observation_lock:
+            _observations.append(fields)
+            if fields["event"] == "http_request":
+                _counts["failure" if fields["status"] >= 400 else "success"] += 1
+            if fields["event"] == "dependency_failure":
+                _counts["dependency_failure"] += 1
+                _counts["retry"] += bool(fields["backoff_seconds"])
     logging.info(json.dumps(fields, separators=(",", ":")))
 
 
@@ -58,8 +83,18 @@ class Handler(BaseHTTPRequestHandler):
             match[2] if match and int(match[1], 16) and int(match[2], 16) else None
         )
         self.span_id = uuid.uuid4().hex[:16]
+        flags = match[3] if self.parent_id else "00"
+        self.traceparent = f"00-{self.trace_id}-{self.span_id}-{flags}"
         try:
-            status, body = self.server.app(self)
+            if self.command == "POST":
+                origin = self.headers.get("Origin")
+                if origin and origin != f"http://{self.headers.get('Host', '')}":
+                    raise HTTPError(403, "Cross-origin writes are disabled")
+            self.path = urlsplit(self.path).path
+            if self.command == "GET" and self.path == "/observations":
+                status, body = 200, observations()
+            else:
+                status, body = self.server.app(self)
         except HTTPError as exc:
             status, body = exc.status, {"error": exc.message}
         except Exception:
@@ -88,6 +123,7 @@ class Handler(BaseHTTPRequestHandler):
                 trace_id=self.trace_id,
                 span_id=self.span_id,
                 parent_span_id=self.parent_id,
+                operation_id=self.path.rsplit("/", 1)[-1] if self.path.startswith(("/orders/", "/reservations/")) else None,
                 duration_ms=round((time.monotonic() - started) * 1000, 2),
             )
 
@@ -96,7 +132,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def serve(name, port, app):
-    server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
+    server = ThreadingHTTPServer((os.getenv("BIND_HOST", "127.0.0.1"), port), Handler)
     server.name, server.app = name, app
     event(service=name, event="startup", port=port)
     server.serve_forever()

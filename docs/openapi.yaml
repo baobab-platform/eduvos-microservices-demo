@@ -1,9 +1,44 @@
 openapi: 3.1.0
 info:
   title: TradeLab educational service contracts
-  version: 1.0.0
+  version: 1.1.0
   description: Independent Orders and Inventory service APIs. No production authentication; local lab only.
 paths:
+  /api/docs:
+    servers: [{url: 'http://localhost:8000'}]
+    get:
+      operationId: interactiveApiReference
+      responses:
+        '200': {description: Offline API reference and request console, content: {text/html: {schema: {type: string}}}}
+  /api/inventory/health:
+    servers: [{url: 'http://localhost:8000'}]
+    get:
+      operationId: observeInventoryHealth
+      responses:
+        '200': {description: Inventory health observed, content: {application/json: {schema: {type: object, required: [status], properties: {status: {const: up}}}}}}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/inventory/stock/COFFEE:
+    servers: [{url: 'http://localhost:8000'}]
+    get:
+      operationId: observeCoffeeStock
+      responses:
+        '200': {description: Inventory stock observed, content: {application/json: {schema: {$ref: '#/components/schemas/Stock'}}}}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /api/resilience:
+    servers: [{url: 'http://localhost:8000'}]
+    get:
+      operationId: getResilience
+      responses:
+        '200': {description: Process-local breaker state, content: {application/json: {schema: {$ref: '#/components/schemas/Resilience'}}}}
+  /observations:
+    servers: [{url: 'http://localhost:8000'}, {url: 'http://localhost:8001'}]
+    get:
+      operationId: serviceObservations
+      responses:
+        '200':
+          description: Bounded process-local events and counters
+          content: {application/json: {schema: {$ref: '#/components/schemas/Observations'}}}
   /:
     servers: [{url: 'http://localhost:8000'}]
     get:
@@ -33,6 +68,14 @@ paths:
                     properties:
                       orders: {const: UP}
                       inventory: {enum: [UP, DOWN]}
+                  observations:
+                    type: object
+                    properties:
+                      orders: {$ref: '#/components/schemas/Observations'}
+                      inventory:
+                        anyOf:
+                          - {$ref: '#/components/schemas/Observations'}
+                          - {type: 'null'}
                   stock: {type: [integer, 'null'], minimum: 0}
                   orders_list:
                     type: array
@@ -54,11 +97,7 @@ paths:
                   resilience:
                     type: object
                     required: [timeout_seconds, retries, breaker, breaker_remaining_seconds]
-                    properties:
-                      timeout_seconds: {type: number}
-                      retries: {type: integer}
-                      breaker: {enum: [CLOSED, OPEN, HALF_OPEN]}
-                      breaker_remaining_seconds: {type: number}
+                    allOf: [{$ref: "#/components/schemas/Resilience"}]
   /health:
     servers: [{url: 'http://localhost:8000'}, {url: 'http://localhost:8001'}]
     get:
@@ -83,6 +122,7 @@ paths:
         '200': {$ref: '#/components/responses/Order'}
         '202': {$ref: '#/components/responses/Order'}
         '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
         '500': {$ref: '#/components/responses/Error'}
   /reservations/{id}:
@@ -104,6 +144,7 @@ paths:
                   reservation_id: {type: string}
                   outcome: {enum: [RESERVED, REJECTED]}
         '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
         '409': {$ref: '#/components/responses/Error'}
         '500': {$ref: '#/components/responses/Error'}
   /stock/{sku}:
@@ -125,6 +166,50 @@ paths:
         '404': {$ref: '#/components/responses/Error'}
         '500': {$ref: '#/components/responses/Error'}
 components:
+  schemas:
+    Resilience:
+      type: object
+      required: [timeout_seconds, retries, breaker, breaker_remaining_seconds, failure_count, failure_threshold, cooldown_seconds, last_failure, max_attempts]
+      properties:
+        failure_count: {type: integer, minimum: 0}
+        failure_threshold: {type: integer, minimum: 1}
+        cooldown_seconds: {type: number}
+        last_failure: {type: [string, 'null']}
+        max_attempts: {type: integer, minimum: 1}
+        timeout_seconds: {type: number}
+        retries: {type: integer}
+        breaker: {enum: [CLOSED, OPEN, HALF_OPEN]}
+        breaker_remaining_seconds: {type: number}
+    Stock:
+      type: object
+      required: [sku, available]
+      properties:
+        sku: {type: string}
+        available: {type: integer, minimum: 0}
+    Observations:
+      type: object
+      required: [events, counts]
+      properties:
+        events:
+          type: array
+          maxItems: 60
+          items:
+            type: object
+            required: [timestamp, service, event]
+            properties:
+              timestamp: {type: string, format: date-time}
+              service: {type: string}
+              event: {type: string}
+              trace_id: {type: string}
+              span_id: {type: string}
+              parent_span_id: {type: [string, 'null']}
+              operation_id: {type: [string, 'null']}
+              duration_ms: {type: number, minimum: 0}
+              status: {type: integer}
+        counts:
+          type: object
+          required: [success, failure, retry, dependency_failure]
+          additionalProperties: {type: integer, minimum: 0}
   parameters:
     Id: {name: id, in: path, required: true, schema: {type: string, pattern: '^[A-Za-z0-9_-]{1,80}$'}}
   requestBodies:

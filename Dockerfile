@@ -4,7 +4,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 COPY services/common.py /app/common.py
 ARG SERVICE
 COPY services/${SERVICE}.py /app/service.py
-COPY services/dashboard.html /app/dashboard.html
+COPY services/dashboard.html services/api.html /app/
 RUN mkdir /data && chown 10001:10001 /data
 USER 10001:10001
 ENV DB_PATH=/data/state.sqlite

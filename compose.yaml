@@ -4,12 +4,13 @@ services:
       context: .
       args: {SERVICE: orders}
     environment:
+      BIND_HOST: '0.0.0.0'
       PORT: '8000'
       INVENTORY_URL: http://inventory:8001
       DEPENDENCY_TIMEOUT_SECONDS: ${DEPENDENCY_TIMEOUT_SECONDS:-0.35}
       DEPENDENCY_RETRIES: '1'
       BREAKER_COOLDOWN_SECONDS: '3'
-    ports: ['127.0.0.1:8000:8000']
+    ports: ['127.0.0.1:${ORDERS_HOST_PORT:-8000}:8000']
     volumes: [orders-data:/data]
     healthcheck:
       test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=2)"]
@@ -21,9 +22,10 @@ services:
       context: .
       args: {SERVICE: inventory}
     environment:
+      BIND_HOST: '0.0.0.0'
       PORT: '8001'
       RESPONSE_DELAY_SECONDS: ${RESPONSE_DELAY_SECONDS:-0}
-    ports: ['127.0.0.1:8001:8001']
+    ports: ['127.0.0.1:${INVENTORY_HOST_PORT:-8001}:8001']
     volumes: [inventory-data:/data]
     healthcheck:
       test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health',timeout=2)"]

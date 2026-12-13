@@ -2,10 +2,13 @@
 import os
 import time
 from contextlib import closing
-from common import database, serve, validate_order, HTTPError, KEY
+from common import database, serve, validate_order, HTTPError, KEY, event
 
 DB = os.getenv('DB_PATH', 'data/inventory.sqlite')
 DELAY = float(os.getenv('RESPONSE_DELAY_SECONDS', '0'))
+
+if not 0 <= DELAY <= 10:
+    raise ValueError("RESPONSE_DELAY_SECONDS must be between 0 and 10")
 
 
 def init():
@@ -42,6 +45,8 @@ def app(req):
             outcome = 'RESERVED' if changed else 'REJECTED'
             db.execute('INSERT INTO reservations VALUES (?,?,?,?)', (key, sku, qty, outcome))
         db.commit()
+    event(service="inventory", event="reservation_committed", operation_id=key,
+          trace_id=req.trace_id, span_id=req.span_id, outcome=outcome, replay=bool(old))
     # Deliberate post-commit latency: a timeout is not proof of rollback.
     time.sleep(DELAY)
     return 200, {'reservation_id': key, 'outcome': outcome}

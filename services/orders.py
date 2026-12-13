@@ -1,5 +1,6 @@
 """Orders owns order lifecycle; Inventory owns stock. Replay reconciles ambiguity."""
 
+import http.client
 import json
 import os
 import threading
@@ -8,12 +9,13 @@ import urllib.request
 import urllib.error
 from contextlib import closing
 from pathlib import Path
-from common import database, serve, validate_order, HTTPError, KEY, event
+from common import database, serve, validate_order, HTTPError, KEY, event, observations
 
 DB = os.getenv("DB_PATH", "data/orders.sqlite")
 INVENTORY = os.getenv("INVENTORY_URL", "http://127.0.0.1:8001")
 TIMEOUT = float(os.getenv("DEPENDENCY_TIMEOUT_SECONDS", "0.35"))
 RETRIES = int(os.getenv("DEPENDENCY_RETRIES", "1"))
+FAILURE_THRESHOLD = 2
 COOLDOWN = float(os.getenv("BREAKER_COOLDOWN_SECONDS", "3"))
 if not (0.05 <= TIMEOUT <= 5 and 0 <= RETRIES <= 2 and 0.1 <= COOLDOWN <= 60):
     raise ValueError("Invalid resilience settings")
@@ -22,6 +24,8 @@ if not (0.05 <= TIMEOUT <= 5 and 0 <= RETRIES <= 2 and 0.1 <= COOLDOWN <= 60):
 lock = threading.Lock()
 failures = 0
 opened_until = 0.0
+last_failure = None
+resilience = {"failures": 0, "opened_until": 0.0, "last_failure": None}
 
 
 def init():
@@ -32,7 +36,7 @@ def init():
 
 
 def reserve(key, sku, qty, req):
-    global failures, opened_until
+    global failures, opened_until, last_failure, resilience
     if not lock.acquire(timeout=TIMEOUT):
         return None
     try:
@@ -46,20 +50,25 @@ def reserve(key, sku, qty, req):
                     data=json.dumps({"sku": sku, "quantity": qty}).encode(),
                     headers={
                         "Content-Type": "application/json",
-                        "traceparent": f"00-{req.trace_id}-{req.span_id}-01",
+                        "traceparent": req.traceparent,
                     },
                     method="POST",
                 )
                 with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
                     value = json.load(response)
-                if value.get("reservation_id") != key or value.get("outcome") not in (
+                if not isinstance(value, dict) or value.get("reservation_id") != key or value.get("outcome") not in (
                     "RESERVED",
                     "REJECTED",
                 ):
                     raise ValueError("Invalid response contract")
                 failures, opened_until = 0, 0.0
+                resilience = {"failures": 0, "opened_until": 0.0, "last_failure": last_failure}
+                event(service="orders", event="reservation_outcome", operation_id=key,
+                      trace_id=req.trace_id, attempt=attempt + 1, outcome=value["outcome"])
                 return value["outcome"]
             except urllib.error.HTTPError as exc:
+                exc.close()
+                category = f"http_{exc.code}"
                 if exc.code < 500:
                     event(
                         service="orders",
@@ -68,22 +77,56 @@ def reserve(key, sku, qty, req):
                         trace_id=req.trace_id,
                     )
                     return None
-            except (OSError, ValueError):
-                pass
+            except (OSError, ValueError, http.client.HTTPException) as exc:
+                reason = getattr(exc, "reason", exc)
+                if isinstance(reason, TimeoutError):
+                    category = "timeout"
+                elif isinstance(reason, OSError):
+                    category = "connection_failure"
+                else:
+                    category = "invalid_response"
+            backoff = 0.05 * 2**attempt if attempt < RETRIES else 0
+            last_failure = category
             event(
                 service="orders",
                 event="dependency_failure",
                 attempt=attempt + 1,
+                operation_id=key,
+                category=category,
+                backoff_seconds=backoff,
                 trace_id=req.trace_id,
             )
-            if attempt < RETRIES:
-                time.sleep(0.05 * 2**attempt)
+            if backoff:
+                time.sleep(backoff)
         failures += 1
-        if failures >= 2 or opened_until:
+        if failures >= FAILURE_THRESHOLD or opened_until:
             opened_until = time.monotonic() + COOLDOWN
+        resilience = {"failures": failures, "opened_until": opened_until, "last_failure": last_failure}
         return None
     finally:
         lock.release()
+
+
+def breaker_status():
+    breaker_snapshot = resilience
+    deadline = breaker_snapshot["opened_until"]
+    now = time.monotonic()
+    breaker = (
+        "CLOSED"
+        if not deadline
+        else ("OPEN" if now < deadline else "HALF_OPEN")
+    )
+    return {
+        "timeout_seconds": TIMEOUT,
+        "retries": RETRIES,
+        "breaker": breaker,
+        "breaker_remaining_seconds": round(max(0, deadline - now), 2),
+        "failure_count": breaker_snapshot["failures"],
+        "failure_threshold": FAILURE_THRESHOLD,
+        "cooldown_seconds": COOLDOWN,
+        "last_failure": breaker_snapshot["last_failure"],
+        "max_attempts": RETRIES + 1,
+    }
 
 
 def dashboard_snapshot():
@@ -94,13 +137,20 @@ def dashboard_snapshot():
             with urllib.request.urlopen(
                 f"{INVENTORY}{path}", timeout=timeout
             ) as response:
-                return json.load(response)
-        except (OSError, ValueError):
+                value = json.load(response)
+                return value if isinstance(value, dict) else None
+        except urllib.error.HTTPError as exc:
+            exc.close()
+            return None
+        except (OSError, ValueError, http.client.HTTPException):
             return None
 
     inventory_health = inventory_get("/health")
-    stock = inventory_get("/stock/COFFEE")
+    inventory_up = bool(inventory_health and inventory_health.get("status") == "up")
+    inventory_observations = inventory_get("/observations") if inventory_up else None
+    stock = (inventory_get("/stock/COFFEE") or {}).get("available") if inventory_up else None
     with closing(database(DB)) as db:
+        db.execute("BEGIN")
         orders = [
             dict(row)
             for row in db.execute(
@@ -113,40 +163,47 @@ def dashboard_snapshot():
                 "SELECT status, COUNT(*) AS count FROM orders GROUP BY status"
             )
         }
-    now = time.monotonic()
-    breaker = (
-        "CLOSED"
-        if not opened_until
-        else ("OPEN" if now < opened_until else "HALF_OPEN")
-    )
     return {
         "services": {
             "orders": "UP",
-            "inventory": (
-                "UP"
-                if inventory_health and inventory_health.get("status") == "up"
-                else "DOWN"
-            ),
+            "inventory": "UP" if inventory_up else "DOWN",
         },
-        "stock": stock.get("available") if stock else None,
+        "stock": stock if type(stock) is int and stock >= 0 else None,
         "orders_list": orders,
+        "observations": {"orders": observations(), "inventory": inventory_observations},
         "order_counts": {
             "confirmed": order_counts.get("CONFIRMED", 0),
             "pending": order_counts.get("PENDING", 0),
             "rejected": order_counts.get("REJECTED", 0),
         },
-        "resilience": {
-            "timeout_seconds": TIMEOUT,
-            "retries": RETRIES,
-            "breaker": breaker,
-            "breaker_remaining_seconds": round(max(0, opened_until - now), 2),
-        },
+        "resilience": breaker_status(),
     }
 
 
 def app(req):
     if req.command == "GET" and req.path == "/":
         return 200, Path(__file__).with_name("dashboard.html").read_bytes()
+    if req.command == "GET" and req.path == "/api/resilience":
+        return 200, breaker_status()
+    if req.command == "GET" and req.path == "/api/docs":
+        return 200, Path(__file__).with_name("api.html").read_bytes()
+    if req.command == "GET" and req.path in ("/api/inventory/health", "/api/inventory/stock/COFFEE"):
+        path = req.path.removeprefix("/api/inventory")
+        request = urllib.request.Request(
+            INVENTORY + path, headers={"traceparent": req.traceparent}
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+                value = json.load(response)
+                if isinstance(value, dict):
+                    return response.status, value
+        except urllib.error.HTTPError as exc:
+            with exc:
+                if exc.code == 404:
+                    raise HTTPError(404, "Unknown SKU")
+        except (OSError, ValueError, http.client.HTTPException):
+            pass
+        raise HTTPError(503, "Inventory observation is unavailable")
     if req.command == "GET" and req.path == "/api/dashboard":
         return 200, dashboard_snapshot()
     if req.command == "GET" and req.path == "/health":
@@ -176,10 +233,13 @@ def app(req):
         if row["status"] == "PENDING":
             outcome = reserve(key, sku, qty, req)
             if outcome:
-                db.execute(
-                    "UPDATE orders SET status=? WHERE id=? AND status='PENDING'",
-                    ("CONFIRMED" if outcome == "RESERVED" else "REJECTED", key),
-                )
+                status = "CONFIRMED" if outcome == "RESERVED" else "REJECTED"
+                updated = db.execute(
+                    "UPDATE orders SET status=? WHERE id=? AND status='PENDING'", (status, key)
+                ).rowcount
+                if updated:
+                    event(service="orders", event="order_transition", operation_id=key,
+                          trace_id=req.trace_id, span_id=req.span_id, state=status)
         row = db.execute("SELECT * FROM orders WHERE id=?", (key,)).fetchone()
         return (202 if row["status"] == "PENDING" else 200), dict(row)
 
