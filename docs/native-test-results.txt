@@ -1,3 +1,5 @@
+Historical native output from an earlier TradeLab revision. See qualification.md for current evidence.
+
 test_ambiguous_post_commit_timeout (test_integration.Integration.test_ambiguous_post_commit_timeout) ... ok
 test_outage_breaker_and_recovery (test_integration.Integration.test_outage_breaker_and_recovery) ... ok
 test_success_replay_conflict_and_rejection (test_integration.Integration.test_success_replay_conflict_and_rejection) ... ok

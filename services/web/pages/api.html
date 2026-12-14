@@ -1,0 +1,11 @@
+
+<div class="split-grid"><section class="card panel"><header><div><h2>TradeLab API reference</h2><p>Endpoint catalogue and request editor</p></div><a href="/openapi.yaml" download>OpenAPI YAML</a></header><div class="inset">
+<form id="api-form"><label class="form-label" for="endpoint">Endpoint</label><select class="form-select mono" id="endpoint"></select><p id="endpoint-description" class="helper"></p>
+<label class="form-label" for="parameter" id="parameter-label">Order identifier</label><input class="form-control mono" id="parameter" pattern="[A-Za-z0-9_\-]{1,80}" maxlength="80">
+<label class="form-label mt-3" for="api-body" id="body-label">JSON request body</label><textarea class="form-control mono" id="api-body" rows="6" spellcheck="false">{"sku":"COFFEE","quantity":2}</textarea>
+<details><summary>Optional request header</summary><label class="form-label mt-2" for="traceparent">traceparent</label><input id="traceparent" class="form-control mono" autocomplete="off" placeholder="00-…"><p class="helper">Version 00 with nonzero trace and span IDs.</p></details>
+<div class="action-row"><button class="btn btn-primary">Send request</button><button class="btn" type="button" data-copy="request-preview">Copy request</button></div></form>
+<h3 class="mt-3">Request preview</h3><pre id="request-preview" tabindex="0"></pre>
+</div></section>
+<section class="card panel"><header><div><h2>Response inspector</h2><p id="api-result" role="status">No request sent.</p></div></header><div class="inset"><h3>Headers</h3><pre id="api-headers" tabindex="0">—</pre><h3>Response body</h3><pre id="api-response" tabindex="0">—</pre><button class="btn" data-copy="api-response">Copy response</button></div></section></div>
+<section class="card panel"><header><div><h2>Direct Inventory contracts</h2><p>Inventory serves GET /health, GET /stock/{sku}, GET /observations and POST /reservations/{id} on its own origin. The browser uses fixed same-origin read bridges for health and COFFEE stock. Orders performs reservation writes.</p></div></header></section>

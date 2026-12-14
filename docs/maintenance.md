@@ -60,3 +60,21 @@ Inventory delay accepts 0–10 seconds. A delay greater than the Orders socket t
 ## Maintaining the teaching guide
 
 The Orders route `/architecture` serves `services/architecture.html`. The page uses semantic HTML and local CSS for readable diagrams and requires no frontend build. When changing a service invariant, update the relevant diagram, lab hypothesis, OpenAPI descriptions and the local regression test together. The dashboard gives current observations. The guide describes designs and causal relationships.
+
+## v1.2 web source and assets
+
+`services/web/shell.html` defines shared navigation and display controls. `services/web/pages/` holds workspace fragments. `services/web/assets/tradelab.css` defines theme and layout tokens. `runtime.js` contains fetching and observation state. `requests.js` uses the authoritative APIs, `experiments.js` contains the experiment catalogue, and `app.js` binds the workspaces.
+
+Use `python scripts/prepare-web.py` to refresh the vendored distributions when online. The script uses exact npm versions and checks archive integrity. Keep included upstream notices and verify redistribution terms on updates.
+
+| Asset | Version | Licence |
+| --- | --- | --- |
+| Tabler Core, Bootstrap foundation | 1.8.2, 5.3.8 | MIT |
+| Tabler Icons | 3.58.0 | MIT |
+| Chart.js and bundled @kurkle/color | 4.6.3, 0.6.6 | MIT |
+| Fontsource Inter Variable | 5.3.2 | OFL-1.1 |
+| Fontsource JetBrains Mono | 5.3.1 | OFL-1.1 |
+
+For a workspace, add a trusted fragment and a route in `webui.py`. Add an OpenAPI operation and route check. For an experiment, add its hypothesis, action, expected observation and interpretation in `experiments.js`. For a contract change, update both OpenAPI and the relevant API Explorer entry.
+
+Run `python -m unittest discover -s tests -v` before review. Optional browser qualification uses `python -m pip install playwright==1.66.0` and `python tests/browser_ui.py` with Microsoft Edge installed. Set `TRADELAB_SCREENSHOTS` to a directory for screenshots. Browser tooling is a development dependency.

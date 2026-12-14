@@ -26,3 +26,20 @@ The PowerPoint presentation remains a separate academic deliverable; the reposit
 | Scientific procedure and evidence | Seven-step experiment cards, `docs/demo.md` and PowerShell Evidence mode |
 | Observable resilience | `/api/resilience`, trace filter and actual probe, open, reopen and close records |
 | Offline and interview readiness | Local assets, prepared execution mode and recorded evidence in `docs/qualification.md` |
+
+
+## TradeLab v1.2 implementation register
+
+| Phase | Implementation | Verification and boundary |
+| --- | --- | --- |
+| TL-12-00 | Source and existing qualification review | Retained business authorities and APIs. Replaced duplicated standalone frontend pages. |
+| TL-12-01 | `scripts/prepare-web.py`, `services/web/assets/`, ADR-007 | Pinned offline CSS, fonts, icons and charts. Maintainer retains licence notices. |
+| TL-12-02–03 | `shell.html`, `tradelab.css`, `webui.py` | Eight direct routes, persistent themes, responsive shell and presentation shortcuts. |
+| TL-12-04 | `pages/overview.html`, `runtime.js`, `app.js` | Genuine live snapshots and bounded observation chart. Historical results stay separate. |
+| TL-12-05–06 | `pages/architecture.html`, `topology.html` | Maintained course material, conceptual alternatives, two service boundaries and live inspection. |
+| TL-12-07–08 | `requests.js`, `experiments.js`, transaction and resilience workspaces | Real API actions and 12 educational procedures. Container lifecycle commands stay on the host. |
+| TL-12-09–10 | Observability and API workspaces, `docs/openapi.yaml` | Correlated timestamped event list, request preview, status, time, headers and response. Missing spans remain missing. |
+| TL-12-11 | Evidence workspace, `experiments.js` | Separated current-tab export and prior recorded results with provenance. |
+| TL-12-12–14 | Browser modules, constrained asset serving, `Dockerfile` | Same-origin content policy, responsive controls and authoritative services. |
+| TL-12-15–16 | Prepared PowerShell, `tests/browser_ui.py`, regression suite | See the current results and acceptance matrix in [qualification](qualification.md). |
+| TL-12-17 | README, ADR-007, maintenance and demo documentation | Updated local commands and known limitations. |

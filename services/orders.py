@@ -8,7 +8,7 @@ import time
 import urllib.request
 import urllib.error
 from contextlib import closing
-from pathlib import Path
+from webui import route as teaching_route
 from common import database, serve, validate_order, HTTPError, KEY, event, observations
 
 DB = os.getenv("DB_PATH", "data/orders.sqlite")
@@ -195,14 +195,12 @@ def dashboard_snapshot():
 
 
 def app(req):
-    if req.command == "GET" and req.path == "/":
-        return 200, Path(__file__).with_name("dashboard.html").read_bytes()
+    if req.command == "GET":
+        teaching = teaching_route(req.path)
+        if teaching:
+            return teaching
     if req.command == "GET" and req.path == "/api/resilience":
         return 200, breaker_status()
-    if req.command == "GET" and req.path == "/architecture":
-        return 200, Path(__file__).with_name("architecture.html").read_bytes()
-    if req.command == "GET" and req.path == "/api/docs":
-        return 200, Path(__file__).with_name("api.html").read_bytes()
     if req.command == "GET" and req.path in ("/api/inventory/health", "/api/inventory/stock/COFFEE"):
         path = req.path.removeprefix("/api/inventory")
         request = urllib.request.Request(

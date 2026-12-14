@@ -1,26 +1,14 @@
-<!doctype html>
-<html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Architecture and design rationale · TradeLab</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f6f5ef;color:#102f31;font:1.05rem/1.55 system-ui,sans-serif}header{background:#102f31;color:white;padding:2rem max(1rem,calc((100vw - 72rem)/2))}header a{color:#b2ece2}main{max-width:72rem;margin:auto;padding:1rem}h1,h2,h3{line-height:1.15}a{color:#116a65}a:focus-visible,summary:focus-visible{outline:3px solid #305b76;outline-offset:3px}nav{display:flex;gap:1rem;flex-wrap:wrap}.cards,.diagrams{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:1rem}.cards article,figure{background:white;border:1px solid #bac9c3;border-radius:.65rem;padding:1rem;margin:0}figure h3{margin:0 0 .75rem}figure ol{list-style:none;padding:0;margin:.75rem 0}.node{display:block;padding:.45rem .6rem;background:#e5f0ed;border-left:4px solid #116a65}.edge{display:block;margin:.25rem .65rem;color:#305b76;font-size:.9rem}.kind{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:#305b76}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;min-width:42rem}th,td{text-align:left;padding:.55rem;border-bottom:1px solid #bac9c3;vertical-align:top}th{background:#e5f0ed}dt{font-weight:700}dd{margin:0 0 .45rem 0}section{margin:2.5rem 0}figcaption{font-size:.95rem}
-</style>
-<header>
-<nav aria-label="TradeLab"><a href="/">Live dashboard</a><a href="/api/docs">API explorer</a></nav>
-<h1>Architecture and design rationale</h1>
-<p>Follow an order for COFFEE through three architectural choices, then use the live lab to test the consequences of crossing a process boundary.</p>
-</header>
-<main>
-<nav aria-label="On this page"><a href="#alternatives">Alternatives</a><a href="#domain">Domain boundaries</a><a href="#communication">Communication</a><a href="#data">Distributed data</a><a href="#diagrams">Diagrams</a><a href="#reading">Reading</a></nav>
+
+<nav aria-label="On this page"><a href="#alternatives">Alternatives</a><a href="#domain">Domain boundaries</a><a href="#communication">Communication</a><a href="#data">Distributed data</a><a href="#diagrams">Diagrams</a><a href="#decisions">Decisions</a><a href="#reading">Reading</a></nav>
 <section id="alternatives">
 <h2>Architectural alternatives</h2>
-<div class="cards">
+<div class="study-grid">
 <article><h3>Modular monolith</h3><p>Deploy one application with Orders and Inventory modules. Use in-process calls and coordinate stock and order changes in one database transaction if both participate. Shared releases and scaling are acceptable for a small team, and debugging and operations are simpler.</p></article>
 <article><h3>Service-oriented architecture</h3><p>Expose Orders and Inventory as enterprise capabilities with interoperable contracts. A composition layer can combine ordering with a heterogeneous warehouse system. Reuse trades duplicate implementation for contract governance, versioning and coordination. An enterprise service bus is optional. This style can overlap with microservices.</p></article>
 <article><h3>Microservices · implemented</h3><p>Orders and Inventory each deploy and persist independently. Orders calls Inventory over REST. A failed Inventory process leaves Orders available for reads and durable pending writes. Network latency, partial failure, reconciliation and correlation become explicit costs.</p></article>
 </div>
 <h3>Decision matrix</h3>
+<details class="study-note"><summary>Traditional and hybrid deployments</summary><p>A traditional layered monolith deploys Orders and Inventory together, and changes can cross controller, logic and persistence layers. A hybrid enterprise may compose warehouse services with an Orders module inside a larger monolith. Both are conceptual alternatives.</p><p><strong>Traditional</strong> Client → application layers → shared storage. <strong>Hybrid</strong> Orders module → versioned service contract → external Inventory capability.</p></details>
 <div class="scroll" role="region" aria-label="Architecture decision matrix" tabindex="0">
 <table><thead><tr><th scope="col">Concern</th><th scope="col">Modular monolith</th><th scope="col">SOA example</th><th scope="col">TradeLab microservices</th></tr></thead><tbody>
 <tr><th scope='row'>Business boundaries</th><td>Internal modules</td><td>Reusable capabilities</td><td>Two service-owned contexts</td></tr>
@@ -33,9 +21,19 @@
 <tr><th scope='row'>Performance</th><td>In-process calls avoid network latency</td><td>Depends on adapters and composition</td><td>Network and retry latency with measurable timeouts</td></tr>
 <tr><th scope='row'>Maintainability</th><td>Simple operation; requires module discipline</td><td>Requires contract stewardship</td><td>Local autonomy adds contract and recovery tests</td></tr>
 <tr><th scope='row'>Operational complexity</th><td>One process and fewer moving parts</td><td>Integration ownership and diagnostics</td><td>Multiple processes, stores, correlated evidence</td></tr>
+<tr><th scope="row">Change isolation</th><td>A module can change locally; deploy together.</td><td>Consumers depend on versioned contracts and compositions.</td><td>Deploy compatible service changes independently.</td></tr>
+<tr><th scope="row">Integration governance</th><td>Internal interface ownership.</td><td>Shared enterprise contract stewardship.</td><td>Service owners coordinate API compatibility.</td></tr>
+<tr><th scope="row">Consistency requirements</th><td>Local serializable work can protect joint invariants.</td><td>Coordination depends on participating stores and contracts.</td><td>Explicit replay reconciles independent local commits.</td></tr>
+<tr><th scope="row">Testing complexity</th><td>Module and joint process tests.</td><td>Contract, adapter and workflow tests.</td><td>Contract plus concurrency, outage and restart experiments.</td></tr>
+<tr><th scope="row">Communication patterns</th><td>In-process calls.</td><td>RPC, messaging or service composition.</td><td>REST and JSON with bounded retry.</td></tr>
 </tbody></table></div>
 <p>Choose the modular monolith when one team can release and scale both capabilities together and a single local transaction meets the requirements. TradeLab selects microservices so students can measure failure isolation and expose the consistency costs relevant to larger systems. This is a choice about quality attributes and evidence (Bass, Clements and Kazman; Newman).</p>
 </section>
+<section id="quality"><h2>Quality attributes and trade-offs</h2>
+<div class="study-grid"><article><h3>Availability and recoverability</h3><p>Orders can accept a pending operation while Inventory is unavailable. Explicit replay improves recovery control and adds work for the caller. Retries increase load and delay, so reliability depends on bounded attempts and idempotency.</p></article>
+<article><h3>Performance and scaling</h3><p>A process boundary adds serialization and network latency. Separate deployments can scale and release differently, while local SQLite and the breaker lock constrain this lab’s throughput.</p></article>
+<article><h3>Modifiability and interoperability</h3><p>Typed responsibilities and information hiding localise changes. Compatible contracts let heterogeneous clients interoperate. Shared contracts still require coordination.</p></article>
+<article><h3>Security, testability and usability</h3><p>Separate stores narrow write authority. Remote interfaces add security and integration test obligations. Observable health and explicit pending status help users interpret uncertainty, though observation buffers can lose history after restart.</p></article></div></section>
 <section id="domain"><h2>Domain and authority boundaries</h2>
 <dl><dt>Business domain</dt><dd>The business problem space, here order fulfilment.</dd><dt>Subdomain</dt><dd>A part of that problem, such as order management or stock reservation.</dd><dt>Bounded context</dt><dd>A boundary within which a model and its language have consistent meaning. A reserved unit in Inventory and a confirmed order in Orders are separate decisions.</dd><dt>Application module</dt><dd>A code boundary within a deployable application.</dd><dt>Business service</dt><dd>A capability offered through an explicit contract.</dd><dt>Independently deployable microservice</dt><dd>A runtime and release unit that owns its behaviour and its data.</dd></dl>
 <p>Orders owns the order lifecycle. Inventory owns stock and reservation outcomes. The contexts exchange a stable operation ID, SKU, quantity and authoritative reservation outcome. Each context writes its own SQLite database. The split follows business responsibilities. Each service contains its own HTTP and persistence code. A bounded context can also be implemented as a module. Conway’s Law suggests that team communication shapes interfaces. Align ownership and release responsibilities with a boundary when independent evolution justifies the coordination cost (Evans; Conway; Newman).</p>
@@ -55,7 +53,7 @@
 </section>
 <section id="diagrams"><h2>Architecture and experiment diagrams</h2>
 <p>Arrows show causal or authority relationships. In the execution diagrams, read from top to bottom. The live dashboard provides separate timestamped evidence for individual requests.</p>
-<div class="diagrams">
+<div class="study-grid diagrams">
 <figure><span class="kind">Conceptual alternative</span><h3>Modular monolithic alternative</h3><ol><li><span class="node">Client</span><span class="edge"><span aria-hidden="true">↓ </span>invoke</span></li><li><span class="node">One process · Orders module</span><span class="edge"><span aria-hidden="true">↓ </span>in-process command</span></li><li><span class="node">Same process · Inventory module</span><span class="edge"><span aria-hidden="true">↓ </span>within a shared local transaction</span></li><li><span class="node">Application database</span></li></ol><figcaption>One deployment permits shared local transaction coordination.</figcaption></figure>
 <figure><span class="kind">Conceptual alternative</span><h3>Service-oriented alternative</h3><ol><li><span class="node">Enterprise workflow</span><span class="edge"><span aria-hidden="true">↓ </span>compose via service contract</span></li><li><span class="node">Orders capability</span><span class="edge"><span aria-hidden="true">↓ </span>reserve via interoperable contract</span></li><li><span class="node">Inventory capability</span><span class="edge"><span aria-hidden="true">↓ </span>adapter maps to</span></li><li><span class="node">Warehouse system</span></li></ol><figcaption>A coordinator composes reusable capabilities across heterogeneous systems.</figcaption></figure>
 <figure><span class="kind">Implemented design</span><h3>TradeLab microservices</h3><ol><li><span class="node">Browser or HTTP client</span><span class="edge"><span aria-hidden="true">↓ </span>HTTP on loopback</span></li><li><span class="node">Orders container · port 8000</span><span class="edge"><span aria-hidden="true">↓ </span>synchronous REST with traceparent</span></li><li><span class="node">Inventory container · port 8001</span></li></ol><figcaption>Separate process boundaries make independent outage and restart observable.</figcaption></figure>
@@ -83,5 +81,9 @@
 <li>Richardson. <cite>Microservices Patterns</cite>. Manning, 2018.</li>
 <li>Nygard. <cite>Release It!</cite>, 2nd ed. Pragmatic Bookshelf, 2018. See stability patterns for timeouts and circuit breakers.</li>
 </ul></section>
-</main>
-</html>
+<section id="decisions"><h2>Architecture decisions</h2>
+<details><summary>ADR 001 · Business ownership and data</summary><p>One process could share a transaction. Separate Orders and Inventory processes and SQLite stores make ownership and deployment observable. Each owner protects its own invariant. See the topology and successful reservation diagrams.</p></details>
+<details><summary>ADR 002–004 · Recovery and visibility</summary><p>Synchronous REST makes outcomes easy to inspect but introduces temporal coupling. Stable identifiers, bounded retries and an eligible half-open probe preserve explicit replay. Use Observability to compare spans. Its bounded buffer cannot reconstruct missing events.</p></details>
+<details><summary>ADR 005–006 · Teaching UI and observations</summary><p>Orders serves the offline guide with its live data. A dedicated gateway or collector adds another dependency. The local observation API is enough to teach correlation and distinguish observed states from recorded evidence.</p></details>
+<details><summary>ADR 007 · Shared offline workspaces</summary><p>Tabler supplies consistent UI components. A small server-rendered shell and browser modules keep startup offline and preserve direct URLs. Theme and presentation preferences stay in local browser storage. See the eight routes and the evidence workspace.</p></details>
+</section>

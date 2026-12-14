@@ -39,7 +39,8 @@ def observations():
 def event(**fields):
     fields.setdefault("timestamp", datetime.now(timezone.utc).isoformat())
     fields.setdefault("event", "http_request")
-    if fields.get("path") not in {"/health", "/api/dashboard", "/observations"}:
+    path = fields.get("path", "")
+    if not path.startswith("/assets/") and path not in {"/health", "/api/dashboard", "/observations"}:
         with _observation_lock:
             _observations.append(fields)
             if fields["event"] == "http_request":
@@ -85,6 +86,7 @@ class Handler(BaseHTTPRequestHandler):
         self.span_id = uuid.uuid4().hex[:16]
         flags = match[3] if self.parent_id else "00"
         self.traceparent = f"00-{self.trace_id}-{self.span_id}-{flags}"
+        media_type = None
         try:
             if self.command == "POST":
                 origin = self.headers.get("Origin")
@@ -94,20 +96,25 @@ class Handler(BaseHTTPRequestHandler):
             if self.command == "GET" and self.path == "/observations":
                 status, body = 200, observations()
             else:
-                status, body = self.server.app(self)
+                result = self.server.app(self)
+                status, body = result[:2]
+                if len(result) == 3:
+                    media_type = result[2]
         except HTTPError as exc:
             status, body = exc.status, {"error": exc.message}
         except Exception:
             status, body = 500, {"error": "Internal error"}
             logging.exception("Unhandled server exception")
-        is_html = isinstance(body, bytes)
-        data = body if is_html else json.dumps(body).encode()
+        data = body if isinstance(body, bytes) else json.dumps(body).encode()
         try:
             self.send_response(status)
             self.send_header(
                 "Content-Type",
-                "text/html; charset=utf-8" if is_html else "application/json",
+                media_type or "application/json",
             )
+            self.send_header("X-Content-Type-Options", "nosniff")
+            if media_type and media_type.startswith("text/html"):
+                self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
             self.send_header("Content-Length", str(len(data)))
             self.send_header("X-Trace-Id", self.trace_id)
             self.end_headers()

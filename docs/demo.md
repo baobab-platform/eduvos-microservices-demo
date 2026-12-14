@@ -39,3 +39,7 @@ With a fresh stock of 100, the baseline, first order, replay, recovered order, d
 ## Fallback and cleanup
 
 Use the [recorded Windows observations](qualification.md#recorded-qualification--13-december-2026) if Teams timing or local Docker responsiveness interrupts the demonstration. The older observed cold run took 235.9 seconds, leaving little narration time. Present the fault and recovery from a prepared stack and reserve the evidence for the latency section when needed. Stop a lab with `docker compose down` to preserve its volumes.
+
+## v1.2 presentation navigation
+
+Select Presentation in the header. Open Architecture to compare the alternatives, then Service topology to show the two service authorities. Use Transaction Explorer to submit two units, replay the exact request and show the unchanged stock. In Resilience Laboratory, open EXP-05 and use the host-side stop command while the live topology and Orders workspace remain visible. Restore Inventory and replay the pending ID. Use the recorded timeout table in Testing and evidence if another recreation would interrupt the presentation. Browser-side session evidence can be exported from that workspace.

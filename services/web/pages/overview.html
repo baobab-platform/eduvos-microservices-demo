@@ -1,0 +1,18 @@
+<div class="live-bar"><span id="live-state" role="status">Waiting for a live snapshot</span><button class="btn btn-sm" id="refresh" type="button">Refresh</button></div>
+<div class="metrics">
+ <section class="card metric"><div class="metric-icon"><img src="/assets/icon-topology-star.svg" alt=""></div><div><h2>Services online</h2><strong data-metric="services">—</strong><p>Observed process health</p></div></section>
+ <section class="card metric"><div class="metric-icon indigo"><img src="/assets/icon-layers-linked.svg" alt=""></div><div><h2>Available inventory</h2><strong data-metric="stock">—</strong><p>COFFEE · units available</p></div></section>
+ <section class="card metric"><div class="metric-icon teal"><img src="/assets/icon-receipt.svg" alt=""></div><div><h2>Confirmed orders</h2><strong data-metric="confirmed">—</strong><p>Durable Orders state</p></div></section>
+ <section class="card metric"><div class="metric-icon amber"><img src="/assets/icon-activity.svg" alt=""></div><div><h2>Circuit breaker</h2><strong data-metric="breaker" class="breaker-value">—</strong><p><span data-metric="failures">—</span> failures · <span data-metric="retry">—</span> retries</p></div></section>
+</div>
+<div class="overview-grid">
+  <section class="card panel"><header><div><h2>Live service topology</h2><p>Two deployments, two independent data stores</p></div><a href="/topology">Inspect topology <span aria-hidden="true">→</span></a></header>{{topology}}<div class="panel-foot"><span>Service status is observed independently.</span><span><strong data-metric="breaker">Unknown</strong> circuit</span></div></section>
+  <section class="card panel"><header><div><h2>Order lifecycle</h2><p>Current status across all orders</p></div></header><div class="lifecycle">
+    <a href="/transactions?status=CONFIRMED"><span class="severity good"></span> Confirmed <strong data-metric="confirmed">—</strong></a>
+    <a href="/transactions?status=PENDING"><span class="severity warn"></span> Pending <strong data-metric="pending">—</strong></a>
+    <a href="/transactions?status=REJECTED"><span class="severity bad"></span> Rejected <strong data-metric="rejected">—</strong></a>
+  </div><div class="panel-foot"><a class="btn btn-primary" href="/transactions">Open transaction explorer</a></div></section>
+  <section class="card panel"><header><div><h2>Inventory movement</h2><p>Observed during this browser session</p></div><span class="subtle-tag">COFFEE</span></header><div class="chart-frame"><canvas id="inventory-chart" role="img" aria-label="Observed inventory by time" aria-describedby="chart-summary"></canvas></div><p class="panel-foot" id="chart-summary">Waiting for available stock.</p></section>
+  <section class="card panel"><header><div><h2>Experiment lab</h2><p>Compare a hypothesis with real outcomes</p></div></header><div class="quick-links"><a href="/resilience#exp-02"><strong>Idempotent replay</strong><span>Verify a single stock deduction</span></a><a href="/resilience#exp-05"><strong>Dependency outage</strong><span>Observe a durable pending order</span></a><a href="/evidence#recorded"><strong>Post-commit timeout</strong><span>Review recorded qualification</span></a></div></section>
+</div>
+<section class="card panel"><header><div><h2>Recent activity</h2><p>Observed Orders and Inventory events</p></div><a href="/observability">Explore events →</a></header><div class="table-responsive"><table class="table table-vcenter"><thead><tr><th>Time</th><th>Service</th><th>Event / outcome</th><th>Operation</th><th>HTTP</th><th>Duration</th></tr></thead><tbody id="events"></tbody></table></div></section>

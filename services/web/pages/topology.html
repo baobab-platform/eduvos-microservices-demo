@@ -1,0 +1,6 @@
+<div class="live-bar"><span id="live-state" role="status">Waiting for a live snapshot</span><button class="btn btn-sm" id="refresh" type="button">Refresh</button></div>
+<section class="card panel topology-panel"><header><div><h2>Deployment and ownership</h2><p>Client traffic, service calls and local persistence</p></div><button id="expand-diagram" class="btn btn-sm" type="button">Enlarge diagram</button></header>{{topology}}
+<div class="panel-foot"><span>Dependency: <strong data-metric="dependency">Unknown</strong></span><span>Breaker: <strong data-metric="breaker">Unknown</strong></span><span>Timeout: <strong data-metric="timeout">—</strong> · retries: <strong data-metric="retry-config">—</strong></span></div>
+</section>
+<section class="card panel"><header><div><h2>Inspect a service</h2><p>Ownership, contracts and implementation</p></div></header><div class="inset"><label class="form-label" for="inspect-service">Service</label><select id="inspect-service" class="form-select compact"><option value="orders">Orders</option><option value="inventory">Inventory</option></select><div id="service-detail"></div></div></section>
+<dialog id="diagram-dialog" aria-labelledby="diagram-title"><h2 id="diagram-title">Service topology</h2><div id="large-diagram"></div><form method="dialog"><button class="btn">Close diagram</button></form></dialog>

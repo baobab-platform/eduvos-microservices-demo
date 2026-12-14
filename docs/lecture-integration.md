@@ -71,3 +71,7 @@ References for slide notes include [W3C Trace Context](https://www.w3.org/TR/tra
 ## Prepared execution
 
 Pre-build and run preflight before the lecture. The [Windows runbook](demo.md) separates preparation from the timed session. Open the architecture guide first and ask which quality attribute would justify splitting this small domain. Show the decision matrix before switching to live transaction evidence. Use the captured two-unit timeout and replay as the offline fallback. An HTTP 202 and a durable stock deduction can coexist.
+
+## v1.2 presentation workspace
+
+Use the Presentation toolbar to move from Architecture and Service topology to the Transaction Explorer, the outage experiment and recorded timeout evidence. Use the Observability trace link after an order to connect the runtime records to the sequence diagram. Ask students to identify which claims are architecture, live facts and recorded experimental outcomes.

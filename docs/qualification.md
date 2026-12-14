@@ -78,3 +78,59 @@ OpenAPI validation passed. Browser checks in Edge exercised the 390-pixel teachi
 The final local suite passed all 11 tests in 299.0 seconds on this host. It covers real service requests, durable recovery, concurrent duplicates and competing reservations, successful and unsuccessful half-open recovery, and offline delivery of the architecture guide. The first suite attempt under concurrent Docker load timed out on a business rejection. The final suite used a 1.5-second test dependency timeout and a four-second injected delay, with the same assertions and unchanged application defaults.
 
 The prepared Docker rerun passed all experiment assertions in 214.37 seconds (3 min 34 s), excluding image builds and preflight. A rehearsal-only Compose override changed the container health-check window to 20 seconds and its interval to five seconds. The Orders dependency timeout remained 350 ms. Observed stock was **98 → 96 → 96 → 93 → 91 → 91** for baseline, first order, duplicate, outage replay, delayed reservation and final replay. Orders returned HTTP 202 during the outage and after the delayed reservation committed. Explicit replay confirmed both pending orders. This measures the automated procedure. Use the timed slide plan or the recorded fallback when a live explanation needs more room.
+
+## TradeLab v1.2 UI qualification · 14 December 2026
+
+**Tested code:** Working tree based on `ae0507b`. Windows, Python 3.14.6, Microsoft Edge and Docker Desktop with Engine 29.10.1 and Compose 5.8.1. The two business processes, SQLite ownership, API URLs and resilience defaults were preserved.
+
+**Audit and implementation.** The v1.1 interface used separate standalone pages, with most hands-on activities in a single long dashboard. The redesign shares a server-rendered shell and uses dedicated learning workspaces. Static asset requests are restricted to files inside the Orders asset directory, with explicit MIME types and an HTML content policy. Inventory has no frontend files in its image. Browser session history, live snapshot observations and historically recorded results have independent labels and lifetimes. The implementation register is in [requirements.md](requirements.md).
+
+**Technology.** Exact versions, notices and the preparation command are in [maintenance.md](maintenance.md#v12-web-source-and-assets). Tabler 1.8.2 supplies the Bootstrap component foundation. The UI bundles only its stylesheet and the required Tabler icons. Inter and JetBrains Mono are local. Chart.js 4.6.3 charts real samples, and the diagrams use local SVG and semantic HTML. [Tabler release](https://github.com/tabler/tabler/releases/tag/%40tabler%2Fcore%401.8.2) · [Chart.js npm distribution](https://www.npmjs.com/package/chart.js/v/4.6.3)
+
+| Check | Observed result |
+| --- | --- |
+| `python -m unittest discover -s tests -v` | 12 passed in 46.36 seconds. Includes real dependency, transaction and restart checks plus new route, MIME and restricted-path checks. |
+| `python tests/browser_ui.py` | Edge exercised all eight direct routes, 1920/1440/1280/768/390 widths, keyboard and mobile navigation, light/dark/presentation, live stock and circuit display, Orders success/conflict/replay, outage/recovery, stale snapshot, API responses and evidence export. External browser network requests were blocked and none were observed. |
+| Visual review | Eight desktop workspaces plus mobile, dark and presentation captures. A desktop overview is included in the README. |
+| OpenAPI and native startup | OpenAPI specification validated. Native test fixtures launched Orders and Inventory as separate processes with isolated SQLite files. |
+| Docker Compose and smoke | Both images built and services became healthy. Eight UI routes and the local chart asset returned HTTP 200. A confirmed order and its duplicate consumed exactly two units, 100 → 98. Inventory container verified without the Orders web directory. |
+
+### Acceptance matrix
+
+| ID | Disposition and evidence |
+| --- | --- |
+| AC-01 | PASSED – Tabler-based visual system across the eight desktop workspaces. |
+| AC-02 | PASSED – shared shell, direct links and responsive sidebar. |
+| AC-03 | PASSED – all eight routes exercised in Edge and Compose. |
+| AC-04 | PASSED – system, light and dark controls with saved theme. |
+| AC-05 | PASSED – presentation simplifies navigation and enlarges content. |
+| AC-06 | PASSED – live snapshot, real inventory movements and cleared stale values. |
+| AC-07 | PASSED – comparison matrix, academic explanations, diagrams and ADRs. |
+| AC-08 | PASSED – topology shows independently observed service health and inspection. |
+| AC-09 | PASSED – real order, retrieval and replay endpoints. |
+| AC-10 | PASSED – the native suite exercised transaction invariants. |
+| AC-11 | PASSED – twelve experiments with expected observations and host or browser procedures. |
+| AC-12 | PASSED – event filters, actual timestamps, IDs and observed trace hierarchy. |
+| AC-13 | PASSED – actual requests, response bodies, headers and elapsed time. |
+| AC-14 | PASSED – live, current-tab and prior qualification evidence separated. |
+| AC-15 | PASSED – no external requests in egress-blocked browser verification. |
+| AC-16 | PASSED – separate native processes exercised by both test suites. |
+| AC-17 | PASSED – Compose builds, serves the pages and passes smoke. |
+| AC-18 | PASSED – all 12 Python tests passed. |
+| AC-19 | PASSED – new asset and browser checks passed. |
+| AC-20 | PASSED – five representative widths in Microsoft Edge. |
+| AC-21 | PASSED – keyboard entry and exit, labelled controls, mobile layout, reduced-motion styles and text status reviewed. No formal accessibility certification. |
+| AC-22 | PASSED – two existing business services. |
+| AC-23 | PASSED – local qualification retained and previous hosted workflow removed. |
+| AC-24 | PASSED – ADR-007, runbook, maintenance, README and API documentation updated. |
+| AC-25 | PASSED – the prepared PowerShell experiment completed in 70.55 seconds. Narration was outside the measurement. |
+| AC-26 | PASSED – missing samples remain unavailable and historical runs are scoped. |
+| AC-27 | PASSED – pinned distribution versions and licence notices in the maintenance register. |
+| AC-28 | PASSED – old native results labelled historical and v1.1 evidence retained separately. |
+
+**Limitations.** Browser qualification covers Edge. Capability, endpoint and architecture descriptions are maintained alongside OpenAPI, with OpenAPI remaining the contract of record. The browser event timeline uses available process-local records rather than reconstructing a complete trace. Inventory POST operations stay on the authoritative Inventory origin or are exercised indirectly by Orders. Container fault drills remain host-side procedures. The UI does not measure the lecturer’s narration or screen-sharing time.
+
+
+### Current prepared rehearsal
+
+`./scripts/demo.ps1 -Prepared -Mode Evidence -EvidencePath ./tradelab-v12-rehearsal.json` completed in **70.55 seconds** after Compose build and preflight, using the normal Compose health-check settings. The isolated project's starting stock was 98 after smoke. Recorded stock was **98 → 96 → 96 → 93 → 91 → 91**, corresponding to baseline, first order, duplicate replay, recovered outage order, post-commit delayed order, and final replay. The outage and delay requests each returned HTTP 202. Their replays confirmed the original operations, and timeout replay left Inventory at 91. The run covered the automated experiments. The presentation toolbar and the recorded fallback support a separate timed narration rehearsal.

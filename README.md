@@ -1,4 +1,4 @@
-# TradeLab | Eduvos microservices architecture laboratory
+# TradeLab v1.2 | Architecture teaching laboratory
 
 A standalone, dependency-free educational application for the postgraduate seminar **From Monolithic Applications to Distributed Systems: Designing, Implementing and Testing Resilient Microservices Architectures**. It illustrates selected principles from the Baobab enterprise case study without containing or depending on proprietary Baobab source, infrastructure, credentials or customer data.
 
@@ -82,7 +82,7 @@ docker compose down -v         # destructive: reset this project's demo volumes
 
 **Scope:** Teaching software, not a production commerce system. The lab deliberately uses synchronous REST, explicit client-driven reconciliation, process-local resilience state and correlated trace logs, not a broker, autonomous saga coordinator, full OpenTelemetry backend or distributed ACID transaction. It does not claim production security, scalability or deployment qualification.
 
-## TradeLab v1.1 teaching tools
+## TradeLab v1.2 teaching tools
 
 Prerequisites are Docker Desktop with Docker Compose and PowerShell. Python 3.13 or newer runs the native qualification suite. The application uses the Python standard library, local SQLite, and self-contained HTML and JavaScript.
 
@@ -106,3 +106,22 @@ Start with [Windows troubleshooting](docs/maintenance.md#windows-troubleshooting
 Open the [offline architecture guide](http://127.0.0.1:8000/architecture) from the dashboard. Its decision matrix compares a modular monolith, SOA and the implemented microservices. The diagrams explain service ownership, transaction boundaries, failure and reconciliation.
 
 Run `./scripts/demo.ps1 -Prepared -Mode Quick` after startup and preflight to keep builds outside the timed lecture. See the [Windows runbook](docs/demo.md) for the complete sequence and stock assertions.
+
+## Workspace guide
+
+![TradeLab v1.2 overview in Edge showing live synthetic lab data](docs/screenshots/overview.png)
+
+| Workspace | Use |
+| --- | --- |
+| [Overview](http://127.0.0.1:8000/) | Observed health, order state, dependency policy, stock and activity |
+| [Architecture](http://127.0.0.1:8000/architecture) | Compare architectural styles, business boundaries, consistency and decisions |
+| [Service topology](http://127.0.0.1:8000/topology) | Inspect the two deployments and their data stores |
+| [Transaction explorer](http://127.0.0.1:8000/transactions) | Create, retrieve, replay or conflict an order |
+| [Resilience laboratory](http://127.0.0.1:8000/resilience) | Twelve experiments and controlled PowerShell procedures |
+| [Observability](http://127.0.0.1:8000/observability) | Filter real events and follow a correlated timeline |
+| [API explorer](http://127.0.0.1:8000/api/docs) | Run a request and inspect its status, body, timings and headers |
+| [Testing and evidence](http://127.0.0.1:8000/evidence) | Export this tab’s observations or review the recorded rehearsal |
+
+Use the header to choose a theme or enable Presentation mode. Presentation adds shortcuts in teaching order and enlarges the working content. Theme and presentation preferences remain local. Each tab collects a bounded stock and experiment history. A service restart can clear process-local observations.
+
+Tabler, fonts, Chart.js, icons and application modules are vendored. Python and Compose can start the prepared app without a frontend package manager. See [asset maintenance](docs/maintenance.md#v12-web-source-and-assets), [browser qualification](docs/qualification.md), and the [presentation runbook](docs/demo.md).

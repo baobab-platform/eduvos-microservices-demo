@@ -1,0 +1,16 @@
+<div class="diagram-frame">
+<svg class="topology-svg" viewBox="0 0 740 236" role="img" aria-labelledby="topology-title">
+<title id="topology-title">Browser calls Orders over HTTP. Orders calls Inventory over REST with a timeout and circuit breaker. Each service owns a SQLite database.</title>
+<defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M1 1l7 3.5L1 8" fill="none" stroke="currentColor"/></marker></defs>
+<g class="diagram-links" marker-end="url(#arrow)"><path d="M143 89H252"/><path d="M436 89H548"/><path d="M344 138v45"/><path d="M641 138v45"/></g>
+<g class="diagram-link-label"><text x="197" y="77">HTTP</text><text x="491" y="76">REST · JSON</text><text x="488" y="108">breaker</text><text x="344" y="165">owns</text><text x="641" y="165">owns</text></g>
+<g class="diagram-node"><rect x="8" y="61" width="135" height="55" rx="8"/><rect x="253" y="39" width="183" height="99" rx="8"/><rect x="549" y="39" width="183" height="99" rx="8"/></g>
+<g class="diagram-label"><text x="75" y="93">Browser / client</text><text x="344" y="76">Orders service</text><text x="641" y="76">Inventory service</text></g>
+<g class="diagram-status"><text x="344" y="102" data-service="orders">Unknown</text><text x="641" y="102" data-service="inventory">Unknown</text></g>
+<g class="diagram-store"><rect x="263" y="183" width="163" height="42" rx="7"/><rect x="560" y="183" width="163" height="42" rx="7"/><text x="344" y="209">Orders SQLite</text><text x="641" y="209">Inventory SQLite</text></g>
+</svg>
+</div><ol class="mobile-topology" aria-label="Service topology and storage ownership">
+<li><strong>Browser / client</strong><span class="mobile-edge">↓ HTTP</span></li>
+<li><strong>Orders service</strong><span data-service="orders">UNKNOWN</span><small>Owns Orders SQLite</small><span class="mobile-edge">↓ REST / JSON · breaker</span></li>
+<li><strong>Inventory service</strong><span data-service="inventory">UNKNOWN</span><small>Owns Inventory SQLite</small></li>
+</ol>

@@ -1,9 +1,49 @@
 openapi: 3.1.0
 info:
   title: TradeLab educational service contracts
-  version: 1.1.0
+  version: 1.2.0
   description: Independent Orders and Inventory service APIs. No production authentication; local lab only.
 paths:
+  /topology:
+    servers: [{url: 'http://localhost:8000'}]
+    get:
+      operationId: serviceTopology
+      responses:
+        '200':
+          description: Interactive service topology
+          content: {text/html: {schema: {type: string}}}
+  /transactions:
+    servers: [{url: 'http://localhost:8000'}]
+    get:
+      operationId: transactionExplorer
+      responses:
+        '200':
+          description: Interactive transaction workspace
+          content: {text/html: {schema: {type: string}}}
+  /resilience:
+    servers: [{url: 'http://localhost:8000'}]
+    get:
+      operationId: resilienceLaboratory
+      responses:
+        '200':
+          description: Controlled experiment catalogue
+          content: {text/html: {schema: {type: string}}}
+  /observability:
+    servers: [{url: 'http://localhost:8000'}]
+    get:
+      operationId: observabilityWorkspace
+      responses:
+        '200':
+          description: Correlated runtime event workspace
+          content: {text/html: {schema: {type: string}}}
+  /evidence:
+    servers: [{url: 'http://localhost:8000'}]
+    get:
+      operationId: evidenceWorkspace
+      responses:
+        '200':
+          description: Session and recorded qualification evidence
+          content: {text/html: {schema: {type: string}}}
   /architecture:
     servers: [{url: 'http://localhost:8000'}]
     get:

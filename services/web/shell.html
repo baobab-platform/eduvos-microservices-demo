@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en" data-bs-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{TITLE}} · TradeLab</title>
+<link rel="icon" href="/assets/icon-layers-linked.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/tabler.css">
+<link rel="stylesheet" href="/assets/tradelab.css">
+<script src="/assets/preferences.js"></script>
+<script type="module" src="/assets/app.js"></script>
+</head>
+<body data-page="{{SLUG}}">
+<a class="skip" href="#workspace">Skip to workspace</a>
+<aside class="sidebar" id="sidebar" aria-label="Sidebar">
+  <a class="brand" href="/"><span class="brand-icon"><img src="/assets/icon-layers-linked.svg" alt=""></span><span>TradeLab <small>v1.2</small><span class="brand-caption">Architecture laboratory</span></span></a>
+  <nav aria-label="Workspaces">{{NAVIGATION}}</nav>
+  <div class="sidebar-bottom"><span class="env-dot"></span> Local environment</div>
+</aside>
+<div class="app-main">
+  <header class="topbar"><div class="context"><button class="btn btn-icon" id="toggle-nav" type="button" aria-label="Toggle workspace navigation" aria-controls="sidebar" aria-expanded="true"><img src="/assets/icon-menu-2.svg" alt=""></button><span class="context-root">Teaching lab <span aria-hidden="true">/</span></span> <strong>{{TITLE}}</strong></div>
+    <div class="display-controls"><label class="visually-hidden" for="theme">Theme</label><select class="form-select" id="theme"><option value="system">System theme</option><option value="light">Light</option><option value="dark">Dark</option></select><button class="btn" id="presentation" type="button" aria-pressed="false"><span>Presentation</span></button></div>
+  </header>
+  <main class="workspace" id="workspace" tabindex="-1">
+    <nav class="lesson-nav" aria-label="Presentation sequence"><a href="/architecture#alternatives">Architecture</a><a href="/topology">Topology</a><a href="/transactions">Order &amp; replay</a><a href="/resilience#exp-05">Outage &amp; recovery</a><a href="/evidence#recorded">Timeout evidence</a></nav>
+    <header class="page-title"><div><h1>{{TITLE}}</h1><p>{{DESCRIPTION}}</p></div></header>
+    {{CONTENT}}
+  </main>
+</div>
+</body></html>

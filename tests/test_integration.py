@@ -165,7 +165,25 @@ class Integration(unittest.TestCase):
             self.assertEqual(page.count("<figure>"), 14)
             self.assertIn("Decision matrix", page)
             self.assertIn("PACELC", page)
-            self.assertNotIn("<script", page)
+            self.assertIn('/assets/app.js', page)
+            self.assertNotIn('src="https://', page)
+
+    def test_teaching_routes_and_assets(self):
+        base = self.urls["orders"]
+        for route in ("/", "/architecture", "/topology", "/transactions", "/resilience",
+                      "/observability", "/api/docs", "/evidence"):
+            with self.subTest(route=route), urllib.request.urlopen(base + route) as response:
+                self.assertIn(b'aria-current="page"', response.read())
+                self.assertIn("script-src 'self'", response.headers["Content-Security-Policy"])
+        for name, media in (("tabler.css", "text/css"), ("app.js", "text/javascript"),
+                            ("inter.woff2", "font/woff2"), ("icon-flask.svg", "image/svg+xml")):
+            with urllib.request.urlopen(base + "/assets/" + name) as response:
+                self.assertEqual(response.headers.get_content_type(), media)
+        for path in ("/assets/../orders.py", "/assets/%2e%2e%2fcommon.py", "/assets/no-file.js"):
+            with self.subTest(path=path), self.assertRaises(urllib.error.HTTPError) as failure:
+                urllib.request.urlopen(base + path)
+            with failure.exception as response:
+                self.assertEqual(response.code, 404)
 
     def test_trace_and_api_console(self):
         with urllib.request.urlopen(self.urls["orders"] + "/api/docs") as response:
