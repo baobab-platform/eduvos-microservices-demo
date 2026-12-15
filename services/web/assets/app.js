@@ -211,6 +211,8 @@ if (page === 'topology') {
   inspect();
 }
 
+if (page === 'guided') import('./guided.js').then(({mount}) => mount());
+if (page === 'evidence') import('./guided.js').then(({evidence}) => evidence());
 if (page === 'api') apiExplorer();
 if (page === 'resilience' || page === 'evidence') import('./experiments.js').then(({mount}) => mount(page));
 if (byId('refresh')) {

@@ -134,3 +134,67 @@ The prepared Docker rerun passed all experiment assertions in 214.37 seconds (3 
 ### Current prepared rehearsal
 
 `./scripts/demo.ps1 -Prepared -Mode Evidence -EvidencePath ./tradelab-v12-rehearsal.json` completed in **70.55 seconds** after Compose build and preflight, using the normal Compose health-check settings. The isolated project's starting stock was 98 after smoke. Recorded stock was **98 → 96 → 96 → 93 → 91 → 91**, corresponding to baseline, first order, duplicate replay, recovered outage order, post-commit delayed order, and final replay. The outage and delay requests each returned HTTP 202. Their replays confirmed the original operations, and timeout replay left Inventory at 91. The run covered the automated experiments. The presentation toolbar and the recorded fallback support a separate timed narration rehearsal.
+
+## TradeLab v1.3 · guided laboratory qualification
+
+**Baseline.** Working tree based on `490eb71`. The pre-change Python suite passed 12 tests. v1.2 already had separate stores, durable pending orders, idempotency, a real breaker and eight offline workspaces. Its browser catalogue could submit ordinary business requests but depended on the host terminal for outage and delay changes. The supplied pre-existing dashboard walkthrough is preserved under the new browser-first instructions.
+
+**Implementation.** The new Orders-owned guided page and browser module add a sequential learning path. The explicitly started host launcher controls only a separate guided Compose project. It exposes named lifecycle actions, uses a private ephemeral operator capability and exact local Host and Origin checks, and never executes dashboard-supplied shell commands. The original Orders and Inventory implementations, OpenAPI business contract, manual walkthrough and PowerShell script were unchanged.
+
+| Check | Observed result |
+| --- | --- |
+| Baseline native regression | 12 passed in 34.79 seconds, before implementation. |
+| Integrated native regression and controller security | 16 passed. Local HTTP tests checked Host, Origin, capability, CSRF protection, input allowlisting and conflicting lifecycle requests. |
+| Native Edge navigation | Existing workspaces plus Guided Demonstration at five widths, keyboard and theme checks, unavailable-controller behavior, and refresh without resubmission. External requests were blocked. |
+| Windows PowerShell paths | The unchanged Preflight, prepared Quick, Full and Evidence commands passed against an isolated project. Quick 31.70 s, Full 81.15 s, Evidence 50.09 s on this host. |
+| Manual local commands | A direct HTTP order, exact replay, stopped Inventory, persisted pending order and explicit replay passed on the separate regression project. Stock 81 → 77 across two distinct two-unit operations. |
+
+
+### Guided browser result
+
+The isolated Windows Docker and Edge run verified the eight-step sequence in **99.59 seconds after startup**. The first browser attempt could not initialise the controller under concurrent Docker work. The status read was reduced to one Compose listing and a fixed-container configuration read before repeating the rehearsal.
+
+Observed stock was **100 → 98 → 98 → 95 → 93 → 93**. The changed replay received 409. During the real outage, Orders accepted HTTP 202, Inventory stock was unavailable, and retrieval still returned PENDING after restoration. The collected Orders events included circuit_opened, circuit_probe and circuit_closed. Inventory's applied 1.5-second change was observed after recreation. A subsequent HTTP 202 coexisted with a two-unit deduction and an Inventory reservation_committed event. Restoring zero delay and replaying confirmed the order at unchanged stock. Edge exercised refresh during the session, JSON and Markdown downloads, evidence presentation, abort and restoration, with browser egress blocked.
+
+This result covers the core guided workflow. The optional extended concurrency and failed-probe buttons were not rehearsed end to end through Edge. Local process tests verify concurrent duplicates, competing reservations, persistent pending state across restart and the unsuccessful half-open probe. The browser automation timing excludes build, preflight, teaching narration and audience interaction. A forced host shutdown and unavailable Docker daemon were not exercised as crash drills. The controller is a local teaching tool for a trusted workstation.
+
+### v1.3 acceptance dispositions
+
+| ID | Disposition | Evidence |
+| --- | --- | --- |
+| AC-01 | PASSED | Same two business services and SQLite boundaries. |
+| AC-02 | PASSED | No change to business API handlers or OpenAPI contract. |
+| AC-03 | PASSED | Direct terminal requests, real outage and replay exercised. |
+| AC-04 | PASSED | Preflight, Quick, Full and Evidence all passed. |
+| AC-05 | PASSED | The eight existing routes and workflows exercised in Edge. |
+| AC-06 | PASSED | Dedicated ninth Guided Demonstration workspace. |
+| AC-07 | PASSED | Real browser order confirmed, stock 100 → 98. |
+| AC-08 | PASSED | Exact replay preserved 98; altered payload returned 409. |
+| AC-09 | PASSED | Compose observed Inventory stopped through authorised browser action. |
+| AC-10 | PASSED | Browser restored the running Inventory process. |
+| AC-11 | PASSED | Browser retrieved the persisted outage order as PENDING. |
+| AC-12 | PASSED | Separate replay confirmed the original ID after restoration. |
+| AC-13 | PASSED | Breaker opening, probe and closure recorded; failed probe checked in local tests. |
+| AC-14 | PASSED | Container configuration verified at 1.5 seconds and restored to zero. |
+| AC-15 | PASSED | Actual HTTP 202, stock change and reservation event jointly observed. |
+| AC-16 | PASSED | Timeout replay confirmed while stock stayed at 93. |
+| AC-17 | PASSED | Final baseline-relative deduction was seven units. |
+| AC-18 | PASSED | Stable IDs, tab state and explicit progression; no automatic resend on reload. |
+| AC-19 | PASSED | Captured real method, path, body, response status, headers and body. |
+| AC-20 | PASSED | Existing Observability links and request traces retained. |
+| AC-21 | PASSED | Browser downloaded structured JSON. |
+| AC-22 | PASSED | Browser downloaded a Markdown experimental report. |
+| AC-23 | PASSED | Browser abort and defaults restoration passed; forced-crash recovery remains unqualified. |
+| AC-24 | PASSED | Host CLI controller; no Docker socket in either service image. |
+| AC-25 | PASSED | Fixed project/actions, exact Host/Origin and capability tested. |
+| AC-26 | PASSED | No remove-volume, data reset or database mutation command exposed. |
+| AC-27 | PASSED | Edge rehearsal allowed only same-origin network traffic. |
+| AC-28 | PASSED | Edge tested existing themes and presentation controls. |
+| AC-29 | PASSED | Responsive layout and keyboard checks; no formal accessibility certification. |
+| AC-30 | PASSED | 16 local regression and security tests plus browser qualification. |
+| AC-31 | PASSED | README and dashboard guide document all three paths. |
+| AC-32 | PASSED | Eight core steps completed through Edge after launcher preparation. |
+| AC-33 | PASSED | Recorded mode links to separately labelled historical results. |
+| AC-34 | PASSED | Evidence preserves real HTTP results and missing observations. |
+| AC-35 | PASSED | Business mutations through established Orders and Inventory APIs. |
+| AC-36 | PASSED | Default native and PowerShell lanes operate without a controller. |

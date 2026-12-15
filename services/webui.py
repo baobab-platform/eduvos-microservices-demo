@@ -15,6 +15,7 @@ PAGES = {
     "/resilience": ("resilience", "Resilience laboratory", "flask", "Run controlled experiments and compare expected and observed behaviour."),
     "/observability": ("observability", "Observability", "activity", "Explore correlated events emitted by Orders and Inventory."),
     "/api/docs": ("api", "API explorer", "code", "Inspect the local contracts and send real requests."),
+    "/guided-demo": ("guided", "Guided Demonstration", "flask", "Run real orders, failures and recovery one step at a time."),
     "/evidence": ("evidence", "Testing and evidence", "clipboard-check", "Review current-session results and recorded qualification."),
 }
 TYPES = {

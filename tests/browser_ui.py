@@ -12,6 +12,7 @@ PAGES = {
     "/": "overview", "/architecture": "architecture", "/topology": "topology",
     "/transactions": "transactions", "/resilience": "resilience",
     "/observability": "observability", "/api/docs": "api", "/evidence": "evidence",
+    "/guided-demo": "guided",
 }
 
 
@@ -127,6 +128,15 @@ def run():
             expect(page.locator("#exp-09")).to_have_attribute("open", "")
             assert page.locator("#experiments details").count() == 12
 
+            page.goto(base + "/guided-demo")
+            expect(page.locator("#controller-state")).to_contain_text("Control mode is unavailable")
+            page.get_by_label("No other users").check()
+            page.get_by_role("button", name="Capture baseline stock").click()
+            expect(page.locator("#guide-stock")).to_contain_text("Baseline: 98")
+            page.get_by_role("button", name="Next", exact=True).click()
+            page.reload()
+            expect(page.locator("#guide-heading")).to_have_text("Successful distributed transaction")
+            expect(page.locator("#guide-http")).to_contain_text("No action executed yet")
             fixture.stop("inventory")
             page.goto(base + "/")
             expect(page.locator('[data-metric="stock"]')).to_have_text("Unavailable", timeout=15000)
@@ -146,7 +156,7 @@ def run():
             browser.close()
     finally:
         fixture.doCleanups()
-    print("Edge UI: eight routes, five widths, keyboard, themes, presentation, orders, replay, "
+    print("Edge UI: nine routes, five widths, keyboard, themes, presentation, orders, replay, "
           "conflict, outage, recovery, stale data, evidence, local-only requests and API passed.")
 
 

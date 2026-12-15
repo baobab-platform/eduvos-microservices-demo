@@ -1,4 +1,4 @@
-# TradeLab v1.2 | Architecture teaching laboratory
+# TradeLab v1.3 | Architecture teaching laboratory
 
 A standalone, dependency-free educational application for the postgraduate seminar **From Monolithic Applications to Distributed Systems: Designing, Implementing and Testing Resilient Microservices Architectures**. It illustrates selected principles from the Baobab enterprise case study without containing or depending on proprietary Baobab source, infrastructure, credentials or customer data.
 
@@ -125,3 +125,19 @@ Run `./scripts/demo.ps1 -Prepared -Mode Quick` after startup and preflight to ke
 Use the header to choose a theme or enable Presentation mode. Presentation adds shortcuts in teaching order and enlarges the working content. Theme and presentation preferences remain local. Each tab collects a bounded stock and experiment history. A service restart can clear process-local observations.
 
 Tabler, fonts, Chart.js, icons and application modules are vendored. Python and Compose can start the prepared app without a frontend package manager. See [asset maintenance](docs/maintenance.md#v12-web-source-and-assets), [browser qualification](docs/qualification.md), and the [presentation runbook](docs/demo.md).
+
+## Three learning paths
+
+| Path | Start here |
+| --- | --- |
+| Manual source and terminal walkthrough | [Lecture integration](docs/lecture-integration.md) |
+| Repeatable PowerShell experiments | [Automated demonstration](docs/demo.md) |
+| Step-by-step browser experiments | [Guided Demonstration](docs/dashboard-demo.md) |
+
+To enable browser-controlled outages and configuration changes, start Docker Desktop or a local Docker Engine, then run this from the repository:
+
+```powershell
+python scripts/lab.py
+```
+
+The launcher starts a separate Compose project with its own persistent volumes and opens a private, loopback-only operator link. The normal site at port 8000, the eight original workspaces and the PowerShell path remain independently usable. Stop the launcher with Ctrl+C after using **Restore defaults**. Browser experiments do not delete orders or reset stock.

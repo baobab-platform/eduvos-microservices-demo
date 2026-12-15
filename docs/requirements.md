@@ -43,3 +43,16 @@ The PowerPoint presentation remains a separate academic deliverable; the reposit
 | TL-12-12–14 | Browser modules, constrained asset serving, `Dockerfile` | Same-origin content policy, responsive controls and authoritative services. |
 | TL-12-15–16 | Prepared PowerShell, `tests/browser_ui.py`, regression suite | See the current results and acceptance matrix in [qualification](qualification.md). |
 | TL-12-17 | README, ADR-007, maintenance and demo documentation | Updated local commands and known limitations. |
+
+## v1.3 guided learning path
+
+| Phase | Implementation and evidence |
+| --- | --- |
+| TL-13-00–01 | Audited v1.2 baseline; host-side controller, fixed Compose project and restricted control API; ADR-008. |
+| TL-13-02–03 | Guided Demonstration as the ninth route; Guided Lecture, Full Laboratory, Free Exploration and Recorded Evidence. |
+| TL-13-04–11 | Browser-guided eight-step topology, order, replay, outage, breaker, recovery, delay and timeout sequence. |
+| TL-13-12 | Browser procedures for insufficient stock, Orders restart, concurrent duplicates and bounded competing operations. |
+| TL-13-13–17 | Captured API requests, verified stock and retry observations, traces, JSON and Markdown, restore and resume controls. |
+| TL-13-18–19 | Existing Tabler themes and presentation mode, keyboard and responsive learning flow, hypotheses and questions. |
+| TL-13-20 | Local business regression, lifecycle security tests, native Edge suite, guided Docker and Edge rehearsal, PowerShell smoke modes. |
+| TL-13-21 | README, dashboard guide, Lab API, maintenance, ADR-008 and qualification. Original manual and automated runbooks are preserved. |

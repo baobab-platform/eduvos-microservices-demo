@@ -171,7 +171,7 @@ class Integration(unittest.TestCase):
     def test_teaching_routes_and_assets(self):
         base = self.urls["orders"]
         for route in ("/", "/architecture", "/topology", "/transactions", "/resilience",
-                      "/observability", "/api/docs", "/evidence"):
+                      "/observability", "/api/docs", "/evidence", "/guided-demo"):
             with self.subTest(route=route), urllib.request.urlopen(base + route) as response:
                 self.assertIn(b'aria-current="page"', response.read())
                 self.assertIn("script-src 'self'", response.headers["Content-Security-Policy"])

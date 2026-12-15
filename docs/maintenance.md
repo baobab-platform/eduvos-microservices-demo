@@ -78,3 +78,11 @@ Use `python scripts/prepare-web.py` to refresh the vendored distributions when o
 For a workspace, add a trusted fragment and a route in `webui.py`. Add an OpenAPI operation and route check. For an experiment, add its hypothesis, action, expected observation and interpretation in `experiments.js`. For a contract change, update both OpenAPI and the relevant API Explorer entry.
 
 Run `python -m unittest discover -s tests -v` before review. Optional browser qualification uses `python -m pip install playwright==1.66.0` and `python tests/browser_ui.py` with Microsoft Edge installed. Set `TRADELAB_SCREENSHOTS` to a directory for screenshots. Browser tooling is a development dependency.
+
+## v1.3 guided controller
+
+`python scripts/lab.py` requires a running local Docker Engine or Docker Desktop with Compose v2 and Python 3.13 or newer. Port 18190 is the private browser origin. Ports 18192 and 18193 are the lab services, bound to loopback. The project name is fixed by the repository path and distinct from the manual stack. Reuse prepared images offline with `python scripts/lab.py --no-build`.
+
+The launcher prints a private operator URL. Keep it local and reopen it after a launcher restart. `/lab/recovery` on port 18190 can inspect project state and restore defaults while Orders is unavailable. If Docker times out, wait for the operation to settle; inspect the project, then restore defaults. The launcher records potentially interrupted lifecycle work under the ignored `data/` directory. Restarting the launcher reapplies startup defaults. No normal browser control removes volumes or resolves a pending order automatically.
+
+Validate changes with `python -m unittest discover -s tests -v`, `python tests/browser_ui.py` and the separate Docker and Edge end-to-end test `python tests/guided_browser.py`. The last command consumes isolated synthetic stock. Its optional `TRADELAB_GUIDED_EVIDENCE` setting writes the measured session JSON. Neither test changes the manual PowerShell contract. The host surface is documented in [Lab control API](lab-control.md).

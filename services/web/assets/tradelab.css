@@ -37,3 +37,11 @@ a{color:var(--blue)}.btn-primary{--tblr-btn-bg:#246dcc;--tblr-btn-border-color:#
   .mobile-topology [data-state=up]{color:var(--good)}.mobile-topology [data-state=down]{color:var(--bad)}
   dialog .diagram-frame{display:block;overflow:auto}
 }
+
+.guided-mode{display:flex;gap:.85rem;flex-wrap:wrap;align-items:flex-end;justify-content:space-between}
+.guide-lesson{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:1rem}
+.guide-note{background:var(--back);border:1px solid var(--line);border-radius:.65rem;padding:1rem}
+.guide-note h3{font-size:.95rem}.guide-note p:last-child{margin-bottom:0}
+#guide-delay{max-width:10rem}#guide-feedback{min-height:1.5em;overflow-wrap:anywhere}
+#guide-traces a{display:inline-block;overflow-wrap:anywhere;margin-right:.6rem}
+@media(max-width:760px){.guide-lesson{grid-template-columns:1fr}}

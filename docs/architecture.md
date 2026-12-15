@@ -144,3 +144,17 @@ Local ACID, delivery patterns and distributed data trade-offs motivate stable id
 **Consequences.** An Orders outage can also make the web shell unavailable. Browser theme and presentation controls only affect local display. Live snapshots, session observations and historical rehearsal results have distinct scopes. Snapshot requests are versioned, cancelled when superseded or a tab is hidden, and sampled sequentially. The current snapshot is cleared on failure. The bounded chart uses real samples and gaps for unavailable readings. A session export is partial by design.
 
 **Implementation.** `services/webui.py`, `services/web/` and `Dockerfile`. Only the Orders image has the browser assets. JSON and business API handling continue through the existing service entry points. The HTML content policy restricts scripts, assets and network requests to the application origin. The browser uses fixed read-only Inventory bridges.
+
+## ADR-008 · Optional host control plane
+
+**Context.** A real container outage and environment change require operating-system actions. The normal service processes should have no Docker control capability.
+
+**Decision.** The explicitly started `scripts/lab.py` serves a loopback-only same-origin front door for an isolated Compose project. The existing dashboard and business API responses are forwarded to one fixed Orders address. The controller independently exposes a small allowlist of Inventory stop, default restoration, fixed-range delay application and Orders restart actions. Controls cannot select a project, service, directory, command or environment variable. Inventory and Orders retain separate volumes and service-owned SQLite transactions.
+
+The controller uses a random startup capability, transferred in the browser fragment and held in session storage. Control requests need a custom header. State-changing requests require the exact local Origin, requests with a substituted Host are rejected, and responses grant no cross-origin permission. Commands use structured arguments and a locally selected Docker socket. The Orders CSP remains intact. The frontend calls the actual order API without controller-specific transaction logic.
+
+**Alternatives.** A public Docker API, unrestricted command execution or the mounted Docker socket would expose more host authority. Direct cross-origin control from the teaching page would complicate the browser trust boundary. A simulated outage would teach a different behavior from a real process failing.
+
+**Consequences.** One launcher owns one designated project and its persistent lab data. A single lock serializes lifecycle mutations. A recovery marker is stored before making changes, and the launcher applies defaults on startup or on orderly shutdown if restoration is still needed. If Orders is down, the host recovery screen remains reachable. Closing a browser does not replay pending orders or remove data. This local educational boundary assumes a trusted workstation and local Docker operator. It does not isolate a student with operating-system or Docker access.
+
+Guided action records are scoped to the active browser tab. Stable IDs and in-progress state are persisted before requests. Refresh shows incomplete actions as inconclusive. JSON and Markdown export current observations, missing observations and measured limitations.
